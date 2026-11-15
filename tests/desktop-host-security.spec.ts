@@ -296,7 +296,7 @@ describe("desktop Electron session security", () => {
       "$ids -contains [uint32]$_.OwningProcess",
     );
     expect(smokeSource).toContain(
-      "$expectedLoopbackListeners = if ($friendsCoordinationConfigured) { 5 } else { 4 }",
+      "$expectedLoopbackListeners = if ($friendsCoordinationConfigured) { 6 } else { 5 }",
     );
     expect(smokeSource).toContain(
       "$listenerCount -eq $expectedLoopbackListeners",

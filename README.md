@@ -1,3 +1,7 @@
+## Alpha85 release-check correction
+
+The [selected correction](SOURCE_ADDENDUM_ALPHA85_RELEASE_CHECK.json) pins the updated packaged-launch check to canonical commit `a104f8d70299369d331dc20d4af2110ba26590bb`. It accounts for the existing local-music broker while retaining exact listener-count enforcement. Other selected files remain at the frozen inventory below; public installer and live-game acceptance are separate.
+
 ## Consolidated .83 source checkpoint
 
 The [frozen selected-source inventory](SOURCE_FREEZE_DESKTOP_ALPHA83.json) pins 724 selected paths to canonical commit `7e5414c4b2eaac794f8cb0a46bfa53570631c68a`, with exact export hashes and any declared transformations or exceptions. Earlier candidate notes below are historical preparation evidence. Existing omitted-dependency and license notices remain in force. This source-only checkpoint does not establish signed-desktop, website, scientific or live-game acceptance.

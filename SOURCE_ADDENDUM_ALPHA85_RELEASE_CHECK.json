@@ -1,0 +1,18 @@
+{
+  "canonical_source_commit": "a104f8d70299369d331dc20d4af2110ba26590bb",
+  "previous_frozen_inventory": "SOURCE_FREEZE_DESKTOP_ALPHA83.json",
+  "selected_changes": [
+    {
+      "path": "tests/desktop-host-security.spec.ts",
+      "source_sha256": "b65daabb59ba23f1d1055a8449bccc9f05d722008a581694507f5d1b8ce9134f",
+      "export_sha256": "bdf3071a7ed3724c13297fd8092a8b8559872692ed2f986ea6ec618300d8560d",
+      "transformation": "CRLF to LF only"
+    }
+  ],
+  "scope": "Correct exact loopback-listener expectation to include the existing token-protected local-music broker; all readiness, protected-key-vault, protocol and profile checks retained. No application behavior changed.",
+  "qualification": {
+    "focused_tests_passed": 39,
+    "native_R385_smoke": "PASS with exactly six loopback listeners; service readiness, isolated user data, credential vault and protocol ownership pass"
+  },
+  "limits": "Source-only preview. This local smoke pass is not signed alpha85, public website, scientific or live-game acceptance. Other selected paths and original export restrictions are unchanged."
+}
