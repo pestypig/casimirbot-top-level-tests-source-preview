@@ -22,7 +22,7 @@ const sha256 = (bytes: Uint8Array | string) =>
 const sha512 = (bytes: Uint8Array | string) =>
   createHash("sha512").update(bytes).digest("base64");
 
-const createFixture = async () => {
+const createFixture = async (schema = "casimir_desktop_release_manifest/1") => {
   const releaseRoot = await mkdtemp(path.join(os.tmpdir(), "casimir-site-release-"));
   temporaryRoots.push(releaseRoot);
   const version = "0.1.0-alpha.1";
@@ -35,7 +35,7 @@ const createFixture = async () => {
   const latestBytes = Buffer.from(`version: ${version}\npath: ${installerFileName}\n`, "utf8");
   await writeFile(path.join(releaseRoot, "latest.yml"), latestBytes);
   const manifestBytes = Buffer.from(`${JSON.stringify({
-      schema: "casimir_desktop_release_manifest/1",
+      schema,
       version,
       binaryRepository: BINARY_REPOSITORY,
       sourceCommit: "a".repeat(40),
@@ -44,6 +44,15 @@ const createFixture = async () => {
       releaseSliceManifestSha256: "2".repeat(64),
       dependencyClosureStatus: "staged_verified",
       publisherName: "CasimirBot LLC",
+      installedPackage: {
+        executableSha256: "3".repeat(64),
+        appAsarSha256: "4".repeat(64),
+        runtimeManifestSha256: "d".repeat(64),
+        packageSha256: sha256(JSON.stringify([
+          "casimir.setup_contract_package.v1", "3".repeat(64),
+          "4".repeat(64), "d".repeat(64),
+        ])),
+      },
       files: [
         { file: installerFileName, size: installerBytes.length, sha256: sha256(installerBytes), sha512: sha512(installerBytes) },
         { file: blockmapName, size: blockmapBytes.length, sha256: sha256(blockmapBytes), sha512: sha512(blockmapBytes) },
@@ -90,6 +99,42 @@ afterEach(async () => {
 });
 
 describe("desktop site release metadata", () => {
+  it("publishes a v1-compatible signed manifest with installed-package proof", async () => {
+    const fixture = await createFixture();
+    await createSiteReleaseMetadata({ releaseRoot: fixture.releaseRoot,
+      repository: BINARY_REPOSITORY, manifestPublicKey: MANIFEST_PUBLIC_KEY,
+      releaseTag: `desktop-v${fixture.version}` });
+    await expect(verifyPublishBundle({ releaseRoot: fixture.releaseRoot,
+      repository: BINARY_REPOSITORY, manifestPublicKey: MANIFEST_PUBLIC_KEY,
+      releaseTag: `desktop-v${fixture.version}`,
+      sourceSha: "a".repeat(40),
+      installerSha256: sha256(fixture.installerBytes) })).resolves.toBeTruthy();
+  });
+  it("rejects a signed v1 extension with inconsistent installed-package bytes", async () => {
+    const fixture = await createFixture();
+    const manifestPath = path.join(fixture.releaseRoot, "release-manifest.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    manifest.installedPackage.packageSha256 = "0".repeat(64);
+    const bytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
+    await writeFile(manifestPath, bytes);
+    await writeFile(path.join(fixture.releaseRoot, "release-manifest.sig"),
+      `${signDesktopReleaseManifest(bytes, MANIFEST_PRIVATE_KEY).toString("base64")}\n`);
+    await expect(createSiteReleaseMetadata({ releaseRoot: fixture.releaseRoot,
+      repository: BINARY_REPOSITORY, manifestPublicKey: MANIFEST_PUBLIC_KEY,
+      releaseTag: `desktop-v${fixture.version}` }))
+      .rejects.toThrow("release manifest installed package is invalid");
+  });
+  it("accepts the signed v2 installed-package proof for the publication bundle", async () => {
+    const fixture = await createFixture("casimir_desktop_release_manifest/2");
+    await createSiteReleaseMetadata({ releaseRoot: fixture.releaseRoot,
+      repository: BINARY_REPOSITORY, manifestPublicKey: MANIFEST_PUBLIC_KEY,
+      releaseTag: `desktop-v${fixture.version}` });
+    await expect(verifyPublishBundle({ releaseRoot: fixture.releaseRoot,
+      repository: BINARY_REPOSITORY, manifestPublicKey: MANIFEST_PUBLIC_KEY,
+      releaseTag: `desktop-v${fixture.version}`,
+      sourceSha: "a".repeat(40),
+      installerSha256: sha256(fixture.installerBytes) })).resolves.toBeTruthy();
+  });
   it("atomically derives a browser-valid approval record from verified receipts", async () => {
     const fixture = await createFixture();
     const metadata = await createSiteReleaseMetadata({

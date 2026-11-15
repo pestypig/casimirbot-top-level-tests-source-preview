@@ -11,6 +11,7 @@ import { ManagedAiDeviceLinkClient } from "../apps/desktop/src/managed-ai-device
 import { migration026 } from "../server/db/migrations/026_helix_accounts";
 import { migration125 } from "../server/db/migrations/125_managed_ai_device_links";
 import { migration130 } from "../server/db/migrations/130_managed_ai_device_text_consent";
+import { migration195 } from "../server/db/migrations/195_managed_ai_device_voice_consent";
 import { ManagedAiDeviceLinkStore } from "../server/services/helix-account/managed-ai-device-link-store";
 import { createManagedAiDeviceLinksRouter } from "../server/routes/managed-ai-device-links";
 import { createManagedAiStatusRouter } from "../server/routes/managed-ai-status";
@@ -35,6 +36,22 @@ let root: string;
 afterEach(() => { if (root) rmSync(root, { recursive: true, force: true }); });
 
 describe("native website account connection", () => {
+  it("accepts Auth0 profile subjects without weakening hashed storage paths", async () => {
+    root = mkdtempSync(path.join(os.tmpdir(), "casimir-managed-link-"));
+    const profileId = "auth0:auth0|000000000000000000000001";
+    const native = new ManagedAiDeviceLinkClient({ userDataPath: root, storage,
+      fetchImpl: vi.fn(async (_url, init) => {
+        const publicJwk = JSON.parse(String(init?.body)).public_jwk as JsonWebKey;
+        return response({ request_id: requestId, expires_at: expiresAt,
+          key_fingerprint: hash(JSON.stringify({ crv: "Ed25519", kty: "OKP", x: publicJwk.x })) }, 201);
+      }) });
+    expect(native.inspect(profileId)).toMatchObject({ phase: "unlinked", next: "connect" });
+    expect(await native.start(profileId)).toMatchObject({ phase: "pending" });
+    expect(native.inspect(profileId).phase).toBe("pending");
+    expect(readFileSync(path.join(root, "managed-ai-device-links", `${hash(profileId)}.dpapi`)).length)
+      .toBeGreaterThan(0);
+  });
+
   it("completes the real HTTP approval and native claim against one account", async () => {
     root = mkdtempSync(path.join(os.tmpdir(), "casimir-managed-link-"));
     const pg = newDb({ autoCreateForeignKeyIndices: true }).adapters.createPg();
@@ -44,6 +61,7 @@ describe("native website account connection", () => {
       await migration026.run(dbClient, { enablePgvector: false });
       await migration125.run(dbClient, { enablePgvector: false });
       await migration130.run(dbClient, { enablePgvector: false });
+      await migration195.run(dbClient, { enablePgvector: false });
     } finally { dbClient.release(); }
     await pool.query(`INSERT INTO helix_accounts (profile_id, display_name,
       account_type, provider) VALUES ('profile:website', 'Website Owner', 'user', 'google');`);
@@ -87,7 +105,11 @@ describe("native website account connection", () => {
         .set("Cookie", "website_owner=verified").send({}).expect(200);
       const restarted = new ManagedAiDeviceLinkClient({ userDataPath: root,
         storage, origin: localOrigin });
-      expect((await restarted.check("profile:local")).phase).toBe("linked");
+      expect(await restarted.check("profile:local")).toMatchObject({
+        phase: "linked",
+        managedVoiceAuthorized: false,
+        detail: expect.stringContaining("No single current funded text allowance"),
+      });
       expect((await restarted.check("profile:local")).managedTextAuthorized).toBe(false);
       await expect(restarted.answer("profile:local", "What is this?"))
         .rejects.toMatchObject({ code: "text_not_approved" });
@@ -110,7 +132,7 @@ describe("native website account connection", () => {
         .send({ managed_text_authorized: true }).expect(200);
       const textLinked = await restarted.check("profile:local");
       expect(textLinked).toMatchObject({ phase: "linked",
-        managedTextAuthorized: true });
+        managedTextAuthorized: true, managedVoiceAuthorized: false });
       expect(JSON.stringify(textLinked)).not.toContain("cbma_");
       expect((await request(app).get("/api/managed-ai/device-grants")
         .set("Cookie", "website_owner=verified").expect(200)).body.grants)
@@ -174,6 +196,7 @@ describe("native website account connection", () => {
             plan_tier: developerPreview ? null : "ai_5",
             processor_mode: developerPreview ? "unknown" : "test",
             state: "active", remaining_micros: 800000,
+            minimum_text_reservation_micros: 1368,
             period_ends_at: expiresAt } });
       }
       if (endpoint.endsWith(MANAGED_AI_NATIVE_TEXT_PATH)) {
@@ -208,7 +231,8 @@ describe("native website account connection", () => {
     expect(linked.phase).toBe("linked");
     expect(linked.managedTextAuthorized).toBe(true);
     expect(linked.allowance).toMatchObject({ planTier: "ai_5",
-      processorMode: "test", remainingMicros: 800000 });
+      processorMode: "test", remainingMicros: 800000,
+      minimumTextReservationMicros: 1368 });
     developerPreview = true;
     expect((await create().check("profile:local-owner")).allowance).toMatchObject({
       sourceKind: "developer", planTier: null, processorMode: "unknown",

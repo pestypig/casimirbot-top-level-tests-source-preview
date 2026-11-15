@@ -166,6 +166,17 @@ describe("desktop Electron session security", () => {
     expect(mainSource).not.toContain("codex plugin add");
   });
 
+  it("rechecks the native funded-text account before returning an answer", async () => {
+    const mainSource = await readFile(path.resolve("apps/desktop/src/main.ts"), "utf8");
+    const handler = mainSource.split("ipcMain.handle(DESKTOP_MANAGED_AI_TEXT_TURN_CHANNEL,")[1]
+      ?.split("ipcMain.handle(")[0];
+    expect(handler).toContain("managedAiDeviceLinkClient.answer(account.profileId, prompt)");
+    expect(handler).toContain("sameActiveDesktopAccountSession(account, currentAccount)");
+    expect(handler?.indexOf("managedAiDeviceLinkClient.answer(")).toBeLessThan(
+      handler!.indexOf("sameActiveDesktopAccountSession("));
+    expect(handler).toContain('return { ok: false, code: "outcome_unconfirmed", requestId: answer.requestId }');
+  });
+
   it("admits the full MCP tunnel only after native developer-account revalidation", async () => {
     const [mainSource, executorSource] = await Promise.all([
       readFile(path.resolve("apps/desktop/src/main.ts"), "utf8"),
@@ -186,8 +197,6 @@ describe("desktop Electron session security", () => {
     expect(executorSource).toContain("mcp_tunnel_full_developer_account_required");
     for (const channel of [
       "DESKTOP_MCP_TUNNEL_CONFIGURE_CHANNEL",
-      "DESKTOP_MCP_TUNNEL_STOP_CHANNEL",
-      "DESKTOP_MCP_TUNNEL_CLEAR_CHANNEL",
       "DESKTOP_MCP_TUNNEL_OPEN_ADMIN_CHANNEL",
     ]) {
       const handler = mainSource.split(`ipcMain.handle(${channel},`)[1]?.split("ipcMain.handle(")[0];
@@ -195,6 +204,19 @@ describe("desktop Electron session security", () => {
         'assertDeveloperAccount(event.sender.session, "mcp_tunnel_developer_account_required"',
       );
     }
+    for (const [channel, method] of [
+      ["DESKTOP_MCP_TUNNEL_STOP_CHANNEL", "stopForAccountSession"],
+      ["DESKTOP_MCP_TUNNEL_CLEAR_CHANNEL", "clearForAccountSession"],
+    ]) {
+      const handler = mainSource.split(`ipcMain.handle(${channel},`)[1]?.split("ipcMain.handle(")[0];
+      expect(handler).toContain("resolveActiveDesktopAccount(");
+      expect(handler).toContain(`tunnelController.${method}(account.sessionId)`);
+      expect(handler).not.toContain("assertDeveloperAccount(");
+    }
+    const adminHandler = mainSource.split("ipcMain.handle(DESKTOP_MCP_TUNNEL_OPEN_ADMIN_CHANNEL,")[1]
+      ?.split("ipcMain.handle(")[0];
+    expect(adminHandler).toContain("tunnelController.isBoundToAccountSession(account.sessionId)");
+    expect(adminHandler).toContain("tunnelController.revalidateActiveAccount(account)");
   });
 
   it("reveals an existing hidden desktop window on second-instance activation", async () => {
@@ -222,8 +244,9 @@ describe("desktop Electron session security", () => {
       "utf8",
     );
     expect(mainSource).toContain(
-      "autoStartConfiguredDesktopMcpTunnelReadOnly({",
+      "autoStartReadOnlyAfterAccountRestore({",
     );
+    expect(mainSource).toContain("bootstrapGeneration !== mcpBootstrapGeneration");
     expect(mainSource).toContain("return resolveActiveDesktopAccount(");
     expect(executorSource).toContain('account.accountType !== "developer"');
     expect(executorSource).toContain(
@@ -235,7 +258,7 @@ describe("desktop Electron session security", () => {
   });
 
   it("bounds desktop service startup and requires full packaged readiness", async () => {
-    const [mainSource, buildSource, smokeSource] = await Promise.all([
+    const [mainSource, buildSource, smokeSource, journalSource] = await Promise.all([
       readFile(path.resolve("apps/desktop/src/main.ts"), "utf8"),
       readFile(
         path.resolve("apps/desktop/scripts/build-host.mjs"),
@@ -245,10 +268,13 @@ describe("desktop Electron session security", () => {
         path.resolve("apps/desktop/scripts/smoke-packaged-launch.ps1"),
         "utf8",
       ),
+      readFile(path.resolve("apps/desktop/src/desktop-service-startup-journal.ts"), "utf8"),
     ]);
     expect(mainSource).toContain("const SERVICE_HEAP_LIMIT_MB = 1_024");
     expect(mainSource).toContain("AbortSignal.timeout(");
-    expect(mainSource).toContain("desktop-service-startup.log");
+    expect(mainSource).toContain('from "./desktop-service-startup-journal"');
+    expect(mainSource).toContain("createStartupJournal(userDataPath)");
+    expect(journalSource).toContain("desktop-service-startup.log");
     expect(mainSource).toContain("desktop-service-ready.json");
     expect(mainSource).toContain("const childExited = new Promise<void>");
     expect(mainSource).toContain("child.kill()");
@@ -262,8 +288,10 @@ describe("desktop Electron session security", () => {
     expect(smokeSource).toContain("casimir_desktop_service_ready_receipt/1");
     expect(smokeSource).toContain("FullReadinessReceipt = \"PASS\"");
     expect(smokeSource).toContain(
-      "$ids = @(Get-ProcessTreeIds ([uint32]$rootProcess.Id))",
+      "$ids = @(Get-ProcessTreeIds ([uint32]$rootProcess.Id) $launchStartedUtc)",
     );
+    expect(smokeSource).toContain("$ids.Contains([uint32]$PID)");
+    expect(smokeSource).toContain("$smokeReceipt | ConvertTo-Json -Compress");
     expect(smokeSource).toContain(
       "$ids -contains [uint32]$_.OwningProcess",
     );

@@ -141,7 +141,6 @@ describe("desktop MCP tunnel recovery supervisor", () => {
   });
 
   it.each([
-    { account: null, reason: "account_unavailable" },
     { account: { sessionId: "account_session:owner", accountType: "user" as const }, reason: "developer_required" },
     { account: { sessionId: "account_session:other", accountType: "developer" as const }, reason: "account_session_changed" },
   ])("fails closed without restarting for $reason", async ({ account, reason }) => {
@@ -159,6 +158,66 @@ describe("desktop MCP tunnel recovery supervisor", () => {
     });
     expect(value.scheduled).toHaveLength(0);
     expect(value.controller.stop).not.toHaveBeenCalled();
+  });
+
+  it("retries a transient missing account before restoring only read-only scope", async () => {
+    const resolveAccount = vi.fn()
+      .mockRejectedValueOnce(new Error("session_restoring"))
+      .mockResolvedValue({ sessionId: "account_session:owner", accountType: "developer" });
+    const value = fixture({ resolveAccount });
+    value.supervisor.trigger({
+      accountSessionId: "account_session:owner",
+      reason: "process_exit",
+    });
+    value.scheduled.shift()?.();
+    await vi.waitFor(() => expect(value.projections.at(-1)).toMatchObject({
+      phase: "scheduled",
+      attemptCount: 1,
+      lastReason: "account_unavailable",
+      manualInterventionRequired: false,
+    }));
+    expect(value.controller.start).not.toHaveBeenCalled();
+    value.scheduled.shift()?.();
+    await vi.waitFor(() => expect(value.controller.start).toHaveBeenCalledWith(
+      "account_session:owner",
+      "local_supervisor_coordination_and_device_check",
+    ));
+    expect(value.projections.at(-1)).toMatchObject({ phase: "idle" });
+  });
+
+  it("accepts an account-unavailable trigger but never restores Full Harness", async () => {
+    const value = fixture();
+    value.supervisor.trigger({
+      accountSessionId: "account_session:owner",
+      reason: "account_unavailable",
+    });
+    await value.runNext();
+    expect(value.controller.start).toHaveBeenCalledWith(
+      "account_session:owner",
+      "local_supervisor_coordination_and_device_check",
+    );
+    expect(value.projections.at(-1)).toMatchObject({ phase: "idle" });
+  });
+
+  it("exhausts the finite budget if the account never becomes available", async () => {
+    const value = fixture({ account: null });
+    value.supervisor.trigger({
+      accountSessionId: "account_session:owner",
+      reason: "process_exit",
+    });
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      value.scheduled.shift()?.();
+      await vi.waitFor(() => expect(value.projections.at(-1)?.attemptCount).toBe(attempt));
+      await vi.waitFor(() => expect(value.projections.at(-1)?.phase).toBe(
+        attempt === 3 ? "exhausted" : "scheduled",
+      ));
+    }
+    expect(value.controller.start).not.toHaveBeenCalled();
+    expect(value.projections.at(-1)).toMatchObject({
+      lastReason: "account_unavailable",
+      manualInterventionRequired: true,
+    });
+    expect(value.scheduled).toHaveLength(0);
   });
 
   it("cancels a pending retry on operator stop without creating another loop", () => {

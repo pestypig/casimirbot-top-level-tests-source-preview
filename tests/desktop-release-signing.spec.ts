@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { verifyBinaryReleaseTarget } from "../apps/desktop/scripts/verify-binary-release-target.mjs";
-import { isSignedCopyOfStagedPe } from "../apps/desktop/scripts/pe-signature-content.mjs";
+import { isSignedCopyOfStagedPe, peExecutableContentSha256 } from "../apps/desktop/scripts/pe-signature-content.mjs";
 
 const require = createRequire(import.meta.url);
 const {
@@ -57,8 +57,12 @@ describe("desktop release signing backend", () => {
     signed.writeUInt32LE(16, 512);
 
     expect(isSignedCopyOfStagedPe(staged, signed)).toBe(true);
+    expect(peExecutableContentSha256(signed, staged.length))
+      .toBe(peExecutableContentSha256(staged));
     signed[480] ^= 1;
     expect(isSignedCopyOfStagedPe(staged, signed)).toBe(false);
+    expect(peExecutableContentSha256(signed, staged.length))
+      .not.toBe(peExecutableContentSha256(staged));
   });
   it("keeps ordinary local packaging unsigned and credential-free", () => {
     expect(resolveReleaseSigning({

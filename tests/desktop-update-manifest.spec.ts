@@ -44,7 +44,10 @@ const signedAssets = () => {
 describe("desktop signed update manifest", () => {
   it("verifies the pinned key, channel, version, publisher, and updater checksums before download", async () => {
     const assets = signedAssets();
-    const fetcher = vi.fn(async (url: string | URL | Request) => {
+    const fetcher = vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      // GitHub's versioned release URLs redirect to its asset CDN. A fetch
+      // configured to reject redirects cannot read any of these assets.
+      if (options?.redirect !== "follow") throw new Error("release asset redirect blocked");
       const suffix = String(url).split(`/releases/download/desktop-v${version}/`)[1];
       const bytes = assets.get(`${version}/${suffix}`);
       return bytes ? new Response(bytes, { status: 200 }) : new Response(null, { status: 404 });

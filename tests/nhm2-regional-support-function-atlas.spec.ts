@@ -386,6 +386,25 @@ describe("nhm2 regional support-function atlas", () => {
       expect(atlas.claimBoundary.physicalTransportClaimAllowed).toBe(false);
     }));
 
+  it("defaults to the candidate's declared kernel and rejects a conflicting override", () =>
+    withTemp((root) => {
+      const atlas = buildRegionalSupportFunctionAtlas({
+        repoRoot: root,
+        candidateProfileSpecPath: "candidate-spec.json",
+        candidateCampaignGridPath: "candidate-grid.json",
+        outPath: "atlas.json",
+      });
+      expect(atlas.transitionKernels.every((kernel) => kernel.kernelKind === "compact_bump"))
+        .toBe(true);
+      expect(() => buildRegionalSupportFunctionAtlas({
+        repoRoot: root,
+        candidateProfileSpecPath: "candidate-spec.json",
+        candidateCampaignGridPath: "candidate-grid.json",
+        transitionKernelKind: "smootherstep_c2",
+        outPath: "conflicting-atlas.json",
+      })).toThrow(/must match the candidate profile declaration/);
+    }));
+
   it("rejects derivative receipts from another run identity", () =>
     withTemp((root) => {
       writeFileSync(

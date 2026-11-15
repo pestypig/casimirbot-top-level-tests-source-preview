@@ -9,12 +9,12 @@ import type { ReviewedEnvironmentPackage } from "../apps/desktop/src/environment
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const setup = () => {
-  const now = new Date("2026-09-26T12:00:00Z");
+  const now = new Date("2026-10-21T12:00:00Z");
   const account: ActiveDesktopAccount = { profileId: "profile:runtime", sessionId: "account_session:runtime-1234", accountType: "developer" };
   const deviceId = `desktop_device_${"a".repeat(22)}`;
   const review: ReviewedEnvironmentPackage = { ...PRIVATE_CLOCK_INSTALL_REVIEW, schema: "casimirbot.environment_package_review.v1", privateOnly: true };
   const install = { schema: "casimirbot.private_environment_install_policy.v1", profile_id: account.profileId, device_id: deviceId,
-    session_ref: hash(account.sessionId), policy_revision: PRIVATE_INSTALL_DIRECTORY_REVISION, expires_at: "2026-10-01T00:00:00.000Z",
+    session_ref: hash(account.sessionId), policy_revision: PRIVATE_INSTALL_DIRECTORY_REVISION, expires_at: "2026-10-27T00:00:00.000Z",
     artifact_sha256: review.archiveSha256, review_revision: review.policyRevision, install_allowed: true,
     runtime_allowed: false, credential_included: false, public_release: false };
   const runtime = { schema: "casimirbot.private_clock_runtime_policy.v1", profile_id: account.profileId, device_id: deviceId,
@@ -99,7 +99,7 @@ describe("separate private native clock runtime admission", () => {
   it("checks artifact review expiry after runtime lookup", async () => {
     const s = setup();
     s.input.readRuntimePolicy.mockImplementationOnce(async () => {
-      s.input.now = () => new Date("2026-10-01T00:00:00.000Z"); return { ...s.runtime };
+      s.input.now = () => new Date("2026-10-27T00:00:00.000Z"); return { ...s.runtime };
     });
     await expect(capturePrivateClockRuntimeContext(s.input)).rejects.toThrow("package_review_invalid_or_expired");
   });

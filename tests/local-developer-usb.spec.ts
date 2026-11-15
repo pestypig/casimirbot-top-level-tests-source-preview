@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { LocalDeveloperAccess, developerFingerprint, developerKeyPair, signDeveloperPayload } from "../apps/desktop/src/local-developer-access";
 import { LocalDeveloperAccessController } from "../apps/desktop/src/local-developer-access-controller";
-import { readDeveloperUsbDocument, writeDeveloperUsbDocument } from "../apps/desktop/src/local-developer-usb-files";
+import { readDeveloperUsbDocument, readDeveloperUsbGrantCandidates, writeDeveloperUsbDocument } from "../apps/desktop/src/local-developer-usb-files";
 import { LocalDeveloperLeaseStore } from "../server/services/helix-account/local-developer-lease";
 import { buildHelixAccountCapabilityPolicy, type HelixAccountSession } from "../shared/helix-account-session";
 import { localDeveloperLeasePayloadSchema } from "../shared/local-developer-grant";
@@ -87,6 +87,40 @@ describe("USB local developer qualification", () => {
     const next = f.issuer.issue(f.recipient.request("friend-profile"), "owner-profile");
     f.recipient.import(next, "friend-profile", developerFingerprint(next.issuerPublicKey));
     expect(f.recipient.active("friend-profile")?.payload.grantId).toBe(next.grants[0].payload.grantId);
+  });
+  it("discovers only bounded named USB grant documents", () => {
+    const f = fixture(); const usb = mkdtempSync(path.join(tmpdir(), "casimir-dev-usb-")); roots.push(usb);
+    writeDeveloperUsbDocument(path.join(usb, `casimir-dev-grant-${randomUUID()}.json`), f.bundle);
+    writeFileSync(path.join(usb, "unrelated.json"), JSON.stringify(f.bundle));
+    writeFileSync(path.join(usb, `casimir-dev-grant-${randomUUID()}.json`), "not json");
+    expect(readDeveloperUsbGrantCandidates(usb)).toEqual([f.bundle]);
+    expect(readDeveloperUsbGrantCandidates(path.join(usb, "missing"))).toEqual([]);
+  });
+  it("imports a newer USB grant only from the already pinned issuer", () => {
+    const f = fixture(); const issuerId = developerFingerprint(f.bundle.issuerPublicKey);
+    expect(f.recipient.importRenewalFromTrustedIssuer(f.bundle, "friend-profile")).toBe(false);
+    f.recipient.import(f.bundle, "friend-profile", issuerId);
+    f.advance(1000);
+    const next = f.issuer.issue(f.recipient.request("friend-profile"), "owner-profile");
+    expect(f.recipient.importRenewalFromTrustedIssuer(f.bundle, "friend-profile")).toBe(false);
+    expect(f.recipient.importRenewalFromTrustedIssuer(next, "friend-profile")).toBe(true);
+    expect(f.recipient.active("friend-profile")?.payload.grantId).toBe(next.grants[0].payload.grantId);
+    expect(f.recipient.importRenewalFromTrustedIssuer(next, "friend-profile")).toBe(false);
+    const otherIssuer = f.make("other-issuer");
+    otherIssuer.initializeIssuer("other-owner");
+    const foreign = otherIssuer.issue(f.recipient.request("friend-profile"), "other-owner");
+    expect(f.recipient.importRenewalFromTrustedIssuer(foreign, "friend-profile")).toBe(false);
+    f.recipient.disable("friend-profile");
+    expect(f.recipient.importRenewalFromTrustedIssuer(next, "friend-profile")).toBe(false);
+    expect(f.recipient.active("friend-profile")).toBeNull();
+  });
+  it("does not auto-import a first grant for a different profile", () => {
+    const f = fixture(); const issuerId = developerFingerprint(f.bundle.issuerPublicKey);
+    f.recipient.import(f.bundle, "friend-profile", issuerId);
+    f.advance(1000);
+    const other = f.issuer.issue(f.recipient.request("other-profile"), "owner-profile");
+    expect(f.recipient.importRenewalFromTrustedIssuer(other, "other-profile")).toBe(false);
+    expect(() => f.recipient.active("other-profile")).toThrow();
   });
   it("rejects unavailable protected storage", () => {
     const f = fixture(); const vault = new LocalDeveloperAccess({ userDataPath: f.root, deviceId: "device", storage: { ...storage, isEncryptionAvailable: () => false } });
@@ -172,6 +206,23 @@ describe("native developer lease", () => {
     expect(f.account.account_policy.account_type).toBe("user");
     f.advance(30000); expect(f.store.apply(f.account)).toBe(f.account);
   });
+  it("reports only the current exact signed native lease to setup inspection", () => {
+    const f = fixtureLease();
+    expect(f.store.inspect(f.account)).toEqual({ status: "inactive", validUntilMs: null });
+    f.store.accept(f.proof(), f.account);
+    expect(f.store.inspect(f.account)).toEqual({ status: "active",
+      validUntilMs: 1800000030000 });
+    expect(f.store.inspect({ ...f.account,
+      session_id: "account_session:other" })).toEqual({
+      status: "inactive", validUntilMs: null });
+    expect(f.store.inspect({ ...f.account,
+      profile: { ...f.account.profile, profile_id: "other" } })).toEqual({
+      status: "inactive", validUntilMs: null });
+    f.advance(30000);
+    expect(f.store.inspect(f.account)).toEqual({ status: "inactive", validUntilMs: null });
+    f.disable();
+    expect(f.store.inspect(f.account)).toEqual({ status: "unavailable", validUntilMs: null });
+  });
   it("rejects replay, forged native proof and mismatched identities", () => {
     const f = fixtureLease(); const p = f.proof(); f.store.accept(p, f.account);
     expect(() => f.store.accept(p, f.account)).toThrow(/replayed/);
@@ -190,6 +241,52 @@ describe("native developer lease", () => {
 });
 
 describe("native developer controller consent", () => {
+  it("renews an expired pinned grant from USB without bootstrapping an issuer", async () => {
+    const f = fixture();
+    f.recipient.import(f.bundle, "friend-profile", developerFingerprint(f.bundle.issuerPublicKey));
+    f.advance(24 * 60 * 60 * 1000);
+    const next = f.issuer.issue(f.recipient.request("friend-profile"), "owner-profile");
+    const confirm = vi.fn(async () => true);
+    const published: string[] = [];
+    const controller = new LocalDeveloperAccessController({ enabled: true,
+      vault: f.recipient, deviceId: "recipient-device",
+      nativePrivateKey: developerKeyPair().privateKey,
+      readAccount: async () => ({ sessionId: "account_session:test-session",
+        profileId: "friend-profile", accountType: "user", baseAccountType: "user" }),
+      confirm, readDocument: async () => null,
+      readTrustedUsbGrantCandidates: async () => [f.bundle, next],
+      saveDocument: async () => false,
+      publish: async proof => { published.push((proof as { payload: { action: string } }).payload.action); },
+      now: f.now });
+    await controller.refresh();
+    expect(f.recipient.active("friend-profile")?.payload.grantId).toBe(next.grants[0].payload.grantId);
+    expect(published).toEqual(["activate"]);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(f.recipient.status("friend-profile").issuerInitialized).toBe(false);
+  });
+  it("does not activate from USB before explicit issuer trust or after local disable", async () => {
+    const f = fixture(); const published: string[] = [];
+    const controller = new LocalDeveloperAccessController({ enabled: true,
+      vault: f.recipient, deviceId: "recipient-device",
+      nativePrivateKey: developerKeyPair().privateKey,
+      readAccount: async () => ({ sessionId: "account_session:test-session",
+        profileId: "friend-profile", accountType: "user", baseAccountType: "user" }),
+      confirm: async () => { throw Error("unexpected approval"); },
+      readDocument: async () => null,
+      readTrustedUsbGrantCandidates: async () => [f.bundle],
+      saveDocument: async () => false,
+      publish: async proof => { published.push((proof as { payload: { action: string } }).payload.action); },
+      now: f.now });
+    await controller.refresh();
+    expect(published).toEqual([]);
+    f.recipient.import(f.bundle, "friend-profile", developerFingerprint(f.bundle.issuerPublicKey));
+    await controller.refresh();
+    expect(published).toEqual(["activate"]);
+    f.recipient.disable("friend-profile");
+    await controller.refresh();
+    expect(published).toEqual(["activate", "clear"]);
+    expect(f.recipient.active("friend-profile")).toBeNull();
+  });
   it("activates an exact private profile with one native review and one public USB backup", async () => {
     const f = fixture(); const vault = f.make("self-device");
     const confirmed: string[] = []; const published: string[] = []; const saved: object[] = [];
@@ -201,7 +298,7 @@ describe("native developer controller consent", () => {
       now: f.now, monotonicNow: () => 0 });
     const controller = new LocalDeveloperAccessController({ enabled: true,
       vault, deviceId: "self-device", nativePrivateKey: nativeKeys.privateKey,
-      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile", accountType: "user" }),
+      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile", accountType: "developer", baseAccountType: "developer" }),
       confirm: async (title) => { confirmed.push(title); return true; },
       readDocument: async () => null, saveDocument: async () => { throw Error("unexpected picker"); },
       saveOwnGrant: async document => { saved.push(document); return true; },
@@ -223,7 +320,7 @@ describe("native developer controller consent", () => {
     let approve = false; const published: string[] = [];
     const controller = new LocalDeveloperAccessController({ enabled: true,
       vault, deviceId: "self-device", nativePrivateKey: developerKeyPair().privateKey,
-      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile", accountType: "user" }),
+      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile", accountType: "developer", baseAccountType: "developer" }),
       confirm: async () => approve, readDocument: async () => null,
       saveDocument: async () => false, saveOwnGrant: async () => false,
       publish: async proof => { published.push((proof as { payload: { action: string } }).payload.action); }, now: f.now });
@@ -239,7 +336,7 @@ describe("native developer controller consent", () => {
     const f = fixture(); const vault = f.make("self-device");
     const controller = new LocalDeveloperAccessController({ enabled: true,
       vault, deviceId: "self-device", nativePrivateKey: developerKeyPair().privateKey,
-      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile", accountType: "user" }),
+      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile", accountType: "developer", baseAccountType: "developer" }),
       confirm: async () => true, readDocument: async () => null,
       saveDocument: async () => { throw Error("unexpected picker"); },
       ensureOwnGrantDestination: async () => { throw Error("developer_usb_unavailable"); },
@@ -248,6 +345,49 @@ describe("native developer controller consent", () => {
     expect(await controller.invoke("activate-self")).toMatchObject({ phase: "unavailable",
       detail: expect.stringContaining("Connect the developer USB drive") });
     expect(vault.status("self-profile")).toMatchObject({ phase: "inactive", issuerInitialized: false });
+  });
+  it("denies issuer bootstrap to a lease-elevated ordinary profile", async () => {
+    const f = fixture(); const vault = f.make("self-device");
+    const confirm = vi.fn(async () => true);
+    const controller = new LocalDeveloperAccessController({ enabled: true,
+      vault, deviceId: "self-device", nativePrivateKey: developerKeyPair().privateKey,
+      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile", accountType: "developer", baseAccountType: "user" }),
+      confirm, readDocument: async () => null, saveDocument: async () => false,
+      publish: async () => { throw Error("unexpected lease"); }, now: f.now });
+    expect(await controller.invoke("activate-self")).toMatchObject({ phase: "unavailable",
+      detail: expect.stringContaining("cannot create a developer issuer") });
+    expect(await controller.invoke("initialize-issuer")).toMatchObject({ phase: "unavailable",
+      detail: expect.stringContaining("cannot create a developer issuer") });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(vault.status("self-profile")).toMatchObject({ phase: "inactive", issuerInitialized: false });
+  });
+  it.each(["initialize-issuer", "activate-self"])("denies %s if base developer policy changes during approval", async action => {
+    const f = fixture(); const vault = f.make("self-device");
+    let downgraded = false;
+    const saved = vi.fn(async () => true);
+    const published = vi.fn(async () => {});
+    const controller = new LocalDeveloperAccessController({ enabled: true,
+      vault, deviceId: "self-device", nativePrivateKey: developerKeyPair().privateKey,
+      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile",
+        accountType: "developer", baseAccountType: downgraded ? "user" : "developer" }),
+      confirm: async () => { downgraded = true; return true; }, readDocument: async () => null,
+      saveDocument: saved, saveOwnGrant: saved, publish: published, now: f.now });
+    expect(await controller.invoke(action)).toMatchObject({ phase: "unavailable" });
+    expect(vault.status("self-profile")).toMatchObject({ phase: "inactive", issuerInitialized: false });
+    expect(saved).not.toHaveBeenCalled();
+    expect(published).not.toHaveBeenCalled();
+  });
+  it("lets the existing issuer owner renew after its previous lease expires", async () => {
+    const f = fixture(); const vault = f.make("self-device");
+    vault.initializeIssuer("self-profile");
+    const controller = new LocalDeveloperAccessController({ enabled: true,
+      vault, deviceId: "self-device", nativePrivateKey: developerKeyPair().privateKey,
+      readAccount: async () => ({ sessionId: "account_session:self", profileId: "self-profile", accountType: "user" }),
+      confirm: async () => true, readDocument: async () => null,
+      saveDocument: async () => false, saveOwnGrant: async () => true,
+      publish: async () => {}, now: f.now });
+    expect(await controller.invoke("activate-self")).toMatchObject({ phase: "active", ownsIssuer: true });
+    expect(vault.active("self-profile")).not.toBeNull();
   });
   it("does not clear a live lease for a transient account read failure, but clears on confirmed sign-out", async () => {
     const f = fixture();
@@ -270,7 +410,8 @@ describe("native developer controller consent", () => {
     await controller.refresh();
     expect(actions).toEqual(["activate"]);
     readFailure = "none";
-    expect(await controller.invoke("inspect")).toMatchObject({ phase: "active", nativeLease: {
+    expect(await controller.invoke("inspect")).toMatchObject({ phase: "active",
+      profileRef: "friend-profile", deviceRef: "recipient-device", nativeLease: {
       lastRefreshIssue: { reason: "account_unavailable" } } });
     expect(actions).toEqual(["activate", "activate"]);
     readFailure = "signed-out";
@@ -346,17 +487,31 @@ describe("native developer controller consent", () => {
     const controller = new LocalDeveloperAccessController({ enabled: true, vault, deviceId: "new-device",
       nativePrivateKey: developerKeyPair().privateKey, readAccount: async () => ({
         sessionId: switched ? "account_session:new-session" : "account_session:test-session",
-        profileId: switched ? "new-profile" : "old-profile", accountType: "user" }),
+        profileId: switched ? "new-profile" : "old-profile", accountType: "developer", baseAccountType: "developer" }),
       confirm: async () => { switched = true; return true; }, readDocument: async () => null,
       saveDocument: async () => true, publish: async () => {}, now: f.now });
     expect((await controller.invoke("initialize-issuer")).phase).toBe("unavailable");
     expect(vault.status("old-profile").issuerInitialized).toBe(false);
   });
+  it("does not return a stale grant view when the account changes during inspection", async () => {
+    const f = fixture();
+    let reads = 0;
+    const controller = new LocalDeveloperAccessController({ enabled: true,
+      vault: f.recipient, deviceId: "recipient-device",
+      nativePrivateKey: developerKeyPair().privateKey,
+      readAccount: async () => ({ sessionId: ++reads === 1
+        ? "account_session:first" : "account_session:second",
+        profileId: reads === 1 ? "friend-profile" : "other-profile",
+        accountType: "developer", baseAccountType: "developer" }),
+      confirm: async () => false, readDocument: async () => null,
+      saveDocument: async () => false, publish: async () => {}, now: f.now });
+    expect(await controller.invoke("inspect")).toMatchObject({ phase: "unavailable" });
+  });
   it("cancellation does not initialize an issuer or publish developer access", async () => {
     const f = fixture(); const keys = developerKeyPair(); const clean = f.make("clean-device");
     let published = 0;
     const controller = new LocalDeveloperAccessController({ enabled: true, vault: clean, deviceId: "clean-device",
-      nativePrivateKey: keys.privateKey, readAccount: async () => ({ sessionId: "account_session:test-session", profileId: "profile", accountType: "user" }),
+      nativePrivateKey: keys.privateKey, readAccount: async () => ({ sessionId: "account_session:test-session", profileId: "profile", accountType: "developer", baseAccountType: "developer" }),
       confirm: async () => false, readDocument: async () => null, saveDocument: async () => false,
       publish: async () => { published++; }, now: f.now });
     const result = await controller.invoke("initialize-issuer");

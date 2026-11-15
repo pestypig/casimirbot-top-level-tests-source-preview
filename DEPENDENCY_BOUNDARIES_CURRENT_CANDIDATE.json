@@ -1,0 +1,187 @@
+{
+  "status": "unpublished consolidated candidate disclosure",
+  "scope": "Omitted direct dependencies; selected source only, not a standalone application or test suite.",
+  "files": [
+    {
+      "path": "apps/desktop/environment-packages/system-clock/reviewed-native-runtime-2026-10-20.json",
+      "category": "private_native_receipts",
+      "reason": "Private reviewed-package evidence; the source preview supplies packaging code, not a native executable or a current approval receipt.",
+      "referenced_by": [
+        "tests/desktop-environment-private-runtime-artifacts.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/desktop/environment-packages/system-clock/reviewed-private.json",
+      "category": "private_native_receipts",
+      "reason": "Private reviewed-package evidence; the source preview supplies packaging code, not a native executable or a current approval receipt.",
+      "referenced_by": [
+        "tests/desktop-environment-clock-permission.spec.ts"
+      ]
+    },
+    {
+      "path": "server/auth/helix-desktop-mcp-identity.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/desktop-environment-clock-permission.spec.ts"
+      ]
+    },
+    {
+      "path": "server/db/client.ts",
+      "category": "database_runtime",
+      "reason": "Database runtime and these unselected migrations are omitted. No database rows, migration runner or complete schema/deployment is supplied.",
+      "referenced_by": [
+        "tests/c10-local-package-endpoint.spec.ts",
+        "tests/curvature-cds-tracking.spec.ts",
+        "tests/curvature-unit.v2.spec.ts",
+        "tests/essence-dal.spec.ts",
+        "tests/essence-mix.spec.ts",
+        "tests/fixtures/desktop-clock-ui-service.ts",
+        "tests/helpers/local-reference-canvas-http.ts",
+        "tests/integration/ar2h-final-slot-postgres.spec.ts",
+        "tests/integration/onboarding-postgres.spec.ts",
+        "tests/knowledge-corpus.spec.ts",
+        "tests/local-platform-acceptance.spec.ts",
+        "tests/local-reference-canvas-http.spec.ts",
+        "tests/local-reference-canvas-ui.spec.ts",
+        "tests/memory-by-trace.spec.ts",
+        "tests/memory-dal.spec.ts",
+        "tests/mission-board.persistence.spec.ts",
+        "tests/nightly-proposals.spec.ts",
+        "tests/persona-ui.spec.ts",
+        "tests/proposal-job-runner.spec.ts",
+        "tests/solar-energy-adapter.spec.ts",
+        "tests/solar-model-fit.spec.ts",
+        "tests/solar-spectrum-ingest.spec.ts",
+        "tests/specialists.math.spec.ts",
+        "tests/theory-conservation.spec.ts",
+        "tests/tokamak-added-value-report.spec.ts",
+        "tests/tokamak-energy-adapter.spec.ts",
+        "tests/trace-acl.spec.ts",
+        "tests/trace-api.spec.ts",
+        "tests/trace-export.spec.ts"
+      ]
+    },
+    {
+      "path": "server/db/migrations/195_managed_ai_device_voice_consent.ts",
+      "category": "database_runtime",
+      "reason": "Database runtime and these unselected migrations are omitted. No database rows, migration runner or complete schema/deployment is supplied.",
+      "referenced_by": [
+        "tests/desktop-managed-ai-device-link.spec.ts"
+      ]
+    },
+    {
+      "path": "server/routes/auth0-web-auth.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/desktop-auth0-loopback-callback.spec.ts"
+      ]
+    },
+    {
+      "path": "server/routes/managed-ai-device-links.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/desktop-managed-ai-device-link.spec.ts"
+      ]
+    },
+    {
+      "path": "server/routes/managed-ai-status.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/desktop-managed-ai-device-link.spec.ts"
+      ]
+    },
+    {
+      "path": "server/routes/managed-ai-text-turn.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/desktop-managed-ai-device-link.spec.ts"
+      ]
+    },
+    {
+      "path": "server/routes/star-sim.ts",
+      "category": "research_and_artifact_runtime",
+      "reason": "Research/artifact service implementation is outside the existing selection. Source references do not supply an operating service, paid allowance or scientific result.",
+      "referenced_by": [
+        "tests/star-sim.cache.spec.ts",
+        "tests/star-sim.jobs.spec.ts",
+        "tests/star-sim.live-benchmarks.spec.ts",
+        "tests/star-sim.live-sources.spec.ts",
+        "tests/star-sim.mesa-gyre.spec.ts",
+        "tests/star-sim.orchestration.spec.ts",
+        "tests/star-sim.resolve.spec.ts",
+        "tests/star-sim.route.spec.ts",
+        "tests/star-sim.source-selection.spec.ts",
+        "tests/star-sim.worker.spec.ts"
+      ]
+    },
+    {
+      "path": "server/security/desktop-session.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/desktop-auth0-loopback-callback.spec.ts"
+      ]
+    },
+    {
+      "path": "server/services/brokerage/provider-credential-vault.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/desktop-provider-credential-broker.spec.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-account/hosted-budget-store.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/helpers/local-reference-canvas-http.ts",
+        "tests/local-platform-acceptance.spec.ts",
+        "tests/local-reference-canvas-http.spec.ts",
+        "tests/local-reference-canvas-ui.spec.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-account/local-developer-lease.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/local-developer-usb.spec.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-account/managed-ai-device-link-store.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/desktop-managed-ai-device-link.spec.ts"
+      ]
+    },
+    {
+      "path": "server/services/helix-account/profile-storage-store.ts",
+      "category": "account_and_credential_runtime",
+      "reason": "Integrated account, credential, budget or profile-storage implementation is outside the existing selected preview boundary. No live configuration, credentials, account data or funded entitlement is supplied.",
+      "referenced_by": [
+        "tests/solar-profile-record-reader.spec.ts"
+      ]
+    },
+    {
+      "path": "server/services/reference-canvas/service.ts",
+      "category": "research_and_artifact_runtime",
+      "reason": "Research/artifact service implementation is outside the existing selection. Source references do not supply an operating service, paid allowance or scientific result.",
+      "referenced_by": [
+        "tests/local-reference-canvas-http.spec.ts"
+      ]
+    }
+  ],
+  "limits": [
+    "No transitive dependency completeness or standalone-build claim.",
+    "Source publication, final source freeze, installed acceptance and existing native/research evidence holds remain open.",
+    "No additional omitted code has been silently copied into a public source proposal."
+  ]
+}

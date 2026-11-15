@@ -14,6 +14,7 @@ import {
   parsePorcelainV1Z,
   validateReleaseSliceManifest,
 } from "../apps/desktop/scripts/release-slice-audit-lib.mjs";
+import { stripPersonalP1Environment } from "../scripts/replit-production-smoke-env.mjs";
 
 const repoRoot = path.resolve(".");
 const manifestPath = path.join(
@@ -45,6 +46,30 @@ describe("desktop release slice audit", () => {
     expect(source).toContain("readJsonWithExactHost");
     expect(source).toContain("http.request");
     expect(source).not.toContain("{ headers: forwardedHttpsHeaders }");
+  });
+
+  it("keeps production P1 gates and keys out of the pg-mem smoke server", async () => {
+    const source = await readFile(
+      path.join(repoRoot, "scripts/replit-production-smoke.mjs"),
+      "utf8",
+    );
+    expect(source).toContain('DATABASE_URL: "pg-mem://replit-production-smoke"');
+    expect(source).toContain("stripPersonalP1Environment(env);");
+    const env = {
+      DATABASE_URL: "pg-mem://replit-production-smoke",
+      CASIMIR_PERSONAL_TOTP_DOMAIN_SCHEMA: "1",
+      CASIMIR_PERSONAL_TOTP_FACTOR_KEY_B64: "factor-secret",
+      CASIMIR_PERSONAL_MCP_DOMAIN_AUTHORITY: "1",
+      CASIMIR_PERSONAL_MCP_DOMAIN_SIGNING_KEY_PKCS8_B64: "signer-secret",
+      CASIMIR_PERSONAL_MCP_P1_CONTEXT: "1",
+      CASIMIR_PERSONAL_MCP_P1_ISSUE: "1",
+      CASIMIR_RESEARCH_MCP: "1",
+    };
+    stripPersonalP1Environment(env);
+    expect(env).toEqual({
+      DATABASE_URL: "pg-mem://replit-production-smoke",
+      CASIMIR_RESEARCH_MCP: "1",
+    });
   });
 
   it("runs the Stage 2 Agent Connections gate before desktop signing", async () => {

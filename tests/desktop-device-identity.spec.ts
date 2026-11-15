@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadOrCreateDesktopDeviceIdentity } from
+import { desktopPersonalMcpInstallationId, loadOrCreateDesktopDeviceIdentity } from
   "../apps/desktop/src/device-identity";
 
 describe("desktop device identity", () => {
@@ -16,6 +16,10 @@ describe("desktop device identity", () => {
     const second = loadOrCreateDesktopDeviceIdentity({ userDataPath: root });
     expect(first).toEqual(second);
     expect(first.deviceId).toMatch(/^desktop_device_[A-Za-z0-9_-]{22}$/u);
+    expect(desktopPersonalMcpInstallationId(first.deviceId))
+      .toMatch(/^desktop_install_[a-f0-9]{32}$/u);
+    expect(desktopPersonalMcpInstallationId(second.deviceId))
+      .toBe(desktopPersonalMcpInstallationId(first.deviceId));
     expect(JSON.parse(readFileSync(
       path.join(root, "state", "device-identity.v1.json"), "utf8",
     ))).toEqual(first);
@@ -34,5 +38,10 @@ describe("desktop device identity", () => {
     );
     expect(() => loadOrCreateDesktopDeviceIdentity({ userDataPath: root }))
       .toThrow("Desktop device identity state is invalid");
+  });
+
+  it("rejects an invalid device when deriving the installation ID", () => {
+    expect(() => desktopPersonalMcpInstallationId("desktop_device_untrusted"))
+      .toThrow("Desktop device identity is invalid");
   });
 });

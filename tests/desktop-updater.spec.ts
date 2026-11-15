@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -50,6 +50,7 @@ const createController = (
   feedConfigured: boolean,
   version = "0.1.0",
   journalPath = newJournalPath(),
+  candidateVerifier?: typeof verifyDesktopUpdateCandidate,
 ) => new DesktopUpdateController(
   packaged,
   publish as never,
@@ -58,11 +59,11 @@ const createController = (
   mockBridge,
   binaryRepository,
   journalPath,
-  async (candidate: Parameters<typeof verifyDesktopUpdateCandidate>[0]) => ({
+  candidateVerifier ?? (async (candidate: Parameters<typeof verifyDesktopUpdateCandidate>[0]) => ({
     fileName: `CasimirBot-${candidate.version}-x64-setup.exe`,
     sha256: stagedSha256,
     version: candidate.version,
-  }),
+  })),
   () => "CasimirBot LLC",
 );
 
@@ -137,6 +138,81 @@ describe("DesktopUpdateController", () => {
     expect(updaterMock.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
     controller.install();
     expect(updaterMock.autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
+
+  it("admits only one download while manifest verification is pending", async () => {
+    let finish!: (value: { fileName: string; sha256: string; version: string }) => void;
+    const verifier = vi.fn(() => new Promise<{ fileName: string; sha256: string; version: string }>(resolve => { finish = resolve; }));
+    const controller = createController(true, vi.fn(), true, "0.1.0", newJournalPath(), verifier);
+    controller.initialize();
+    updaterMock.handlers.get("update-available")?.({ version: "0.1.1", files: [] });
+    const first = controller.download();
+    expect(controller.getState()).toMatchObject({ phase: "downloading", canDownload: false, canCheck: false });
+    // A repeated feed notification must not admit a concurrent operation either.
+    updaterMock.handlers.get("update-available")?.({ version: "0.1.1", files: [] });
+    const second = controller.download();
+    expect(controller.getState()).toMatchObject({ phase: "downloading", canDownload: false });
+    expect(verifier).toHaveBeenCalledTimes(1);
+    expect(updaterMock.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    finish({ fileName: path.basename(stagedInstallerPath), sha256: stagedSha256, version: "0.1.1" });
+    await Promise.all([first, second]);
+    expect(updaterMock.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
+    expect(controller.getState()).toMatchObject({ phase: "downloaded", canInstall: true });
+  });
+
+  it("allows an explicit retry after manifest verification fails", async () => {
+    const verifier = vi.fn<typeof verifyDesktopUpdateCandidate>()
+      .mockRejectedValueOnce(new Error("unconfirmed metadata"))
+      .mockResolvedValue({ fileName: path.basename(stagedInstallerPath), sha256: stagedSha256, version: "0.1.1" });
+    const controller = createController(true, vi.fn(), true, "0.1.0", newJournalPath(), verifier);
+    controller.initialize();
+    updaterMock.handlers.get("update-available")?.({ version: "0.1.1", files: [] });
+    await controller.download();
+    expect(controller.getState()).toMatchObject({ phase: "error", canInstall: false });
+    expect(updaterMock.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    updaterMock.handlers.get("update-available")?.({ version: "0.1.1", files: [] });
+    await controller.download();
+    expect(verifier).toHaveBeenCalledTimes(2);
+    expect(updaterMock.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
+    expect(controller.getState()).toMatchObject({ phase: "downloaded", canInstall: true });
+  });
+
+  it("records a one-use custom-profile handoff before installer relaunch", async () => {
+    const journalPath = path.join(path.dirname(newJournalPath()), "desktop-update-handoff.json");
+    const appDataPath = path.join(path.dirname(journalPath), "app-data");
+    const controller = createController(true, vi.fn(), true, "0.1.0", journalPath);
+    controller.setProfileHandoff({ appDataPath, customProfile: true });
+    controller.initialize();
+    updaterMock.handlers.get("update-available")?.({ version: "0.1.1", files: [] });
+    await controller.download();
+
+    controller.install();
+
+    const markerPath = path.join(appDataPath, "@casimirbot", "desktop-update-profile-handoff.json");
+    expect(existsSync(markerPath)).toBe(true);
+    expect(JSON.parse(readFileSync(markerPath, "utf8"))).toMatchObject({
+      profilePath: path.win32.resolve(path.dirname(journalPath)),
+      fromVersion: "0.1.0",
+      toVersion: "0.1.1",
+    });
+    expect(updaterMock.autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
+
+  it("removes the custom-profile handoff when installer launch fails", async () => {
+    const journalPath = path.join(path.dirname(newJournalPath()), "desktop-update-handoff.json");
+    const appDataPath = path.join(path.dirname(journalPath), "app-data");
+    const controller = createController(true, vi.fn(), true, "0.1.0", journalPath);
+    controller.setProfileHandoff({ appDataPath, customProfile: true });
+    controller.initialize();
+    updaterMock.handlers.get("update-available")?.({ version: "0.1.1", files: [] });
+    await controller.download();
+    updaterMock.autoUpdater.quitAndInstall.mockImplementationOnce(() => {
+      throw new Error("installer launch failed");
+    });
+
+    expect(controller.install()).toMatchObject({ phase: "error", errorCode: "update_handoff_failed" });
+    expect(existsSync(journalPath)).toBe(false);
+    expect(existsSync(path.join(appDataPath, "@casimirbot", "desktop-update-profile-handoff.json"))).toBe(false);
   });
 
   it("uses published GitHub release discovery for prefixed alpha tags", () => {

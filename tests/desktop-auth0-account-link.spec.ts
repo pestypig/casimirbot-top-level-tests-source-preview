@@ -10,6 +10,7 @@ import {
   canReceiveDesktopAuth0Callback,
   desktopAuth0ProtocolClientArgs,
   isAllowedDesktopAuth0AuthorizationUrl,
+  isAllowedDesktopAuth0ProfileAuthorizationUrl,
   isAllowedDesktopAuth0StepUpAuthorizationUrl,
   shouldRegisterDesktopProtocol,
 } from "../apps/desktop/src/auth0-account-link";
@@ -64,6 +65,33 @@ describe("desktop Auth0 account-link host boundary", () => {
         { issuer, clientId },
       ),
     ).toBe(false);
+  });
+
+  it("admits the exact forced-login profile URL without weakening other Auth0 handoffs", () => {
+    const redirectUri = "http://127.0.0.1:1522/api/auth/auth0/callback";
+    const input = { issuer, clientId, redirectUri };
+    const url = new URL(authorizationUrl());
+    url.searchParams.set("redirect_uri", redirectUri);
+    url.searchParams.set("prompt", "login");
+    expect(isAllowedDesktopAuth0ProfileAuthorizationUrl(url.toString(), input)).toBe(true);
+
+    for (const changed of [
+      url.toString().replace("prompt=login", "prompt=none"),
+      `${url}&prompt=login`,
+      `${url}&screen_hint=signup`,
+      url.toString().replace("tenant.auth0.com", "attacker.example"),
+    ]) {
+      expect(isAllowedDesktopAuth0ProfileAuthorizationUrl(changed, input)).toBe(false);
+    }
+    expect(isAllowedDesktopAuth0AuthorizationUrl(url.toString(), { issuer, clientId })).toBe(false);
+  });
+
+  it("accepts only prompt=login on a desktop reconnect URL", () => {
+    const allowed = (suffix: string) => isAllowedDesktopAuth0AuthorizationUrl(
+      `${authorizationUrl()}${suffix}`, { issuer, clientId });
+    expect(allowed("&prompt=login")).toBe(true);
+    expect(allowed("&prompt=none")).toBe(false);
+    expect(allowed("&prompt=login&prompt=login")).toBe(false);
   });
 
   it("extracts only the exact custom-protocol callback from process arguments", () => {

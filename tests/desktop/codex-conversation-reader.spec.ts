@@ -31,12 +31,15 @@ it("reports the rejected app-server operation without exposing its raw error tex
 it("passes only the exact paired Codex task UUID to app-server", () => {
   const id = "01a0798b-b5bd-7bf2-946a-9a77e086316a";
   expect(codexThreadIdFromPairedTaskRef(`codex-task:${id}`)).toBe(id);
+  expect(codexThreadIdFromPairedTaskRef(`codex-thread:${id}`)).toBe(id);
   expect(codexThreadIdFromPairedTaskRef(`codex-thread:local:${id}`)).toBe(id);
   expect(codexThreadIdFromPairedTaskRef(`codex:thread:${id}`)).toBe(id);
+  expect(codexThreadIdFromPairedTaskRef(`codex://threads/${id}`)).toBe(id);
   expect(codexThreadIdFromPairedTaskRef(id)).toBeNull();
   expect(codexThreadIdFromPairedTaskRef(`other-agent:${id}`)).toBeNull();
   expect(codexThreadIdFromPairedTaskRef(`codex-thread:remote:${id}`)).toBeNull();
   expect(codexThreadIdFromPairedTaskRef(`codex-task:${id}/another-task`)).toBeNull();
+  expect(codexThreadIdFromPairedTaskRef(`codex://threads/${id}/another-task`)).toBeNull();
 });
 
 it("admits only the exact owner-resolved mirror target and identifies a malformed field", () => {
@@ -44,7 +47,11 @@ it("admits only the exact owner-resolved mirror target and identifies a malforme
   const grant = { schema: "helix.codex_mirror_target.v1", binding_id: "binding:exact",
     task_id: `codex-thread:local:${id}`, room_visible: false };
   expect(codexMirrorTaskFromOwnerGrant(grant, "binding:exact")).toBe(id);
+  expect(codexMirrorTaskFromOwnerGrant({ ...grant, task_id: `codex-thread:${id}` },
+    "binding:exact")).toBe(id);
   expect(codexMirrorTaskFromOwnerGrant({ ...grant, task_id: id }, "binding:exact")).toBe(id);
+  expect(codexMirrorTaskFromOwnerGrant({ ...grant, task_id: `codex://threads/${id}` },
+    "binding:exact")).toBe(id);
   expect(() => codexMirrorTaskFromOwnerGrant({ ...grant, binding_id: "binding:other" }, "binding:exact"))
     .toThrow("codex_mirror_target_binding_mismatch");
   expect(() => codexMirrorTaskFromOwnerGrant({ ...grant, task_id: `other-agent:${id}` }, "binding:exact"))

@@ -128,7 +128,7 @@ describe("private no-model room/canvas actual loopback HTTP", () => {
       expect((await hostedBudgetStore.termStatus(f.hostId)).successfulEffects).toBe(1);
     } finally { await f.close(); }
   }, 60000);
-  it.each(["session", "epoch", "revision", "revoke", "deadline"])("rechecks %s at native boundary after durable admission", async failure => {
+  it.each(["session", "legacy_null_public_session", "epoch", "revision", "revoke", "deadline"])("rechecks %s at native boundary after durable admission", async failure => {
     const f = await startLocalCanvasFixture();
     let release: (() => void) | undefined;
     try {
@@ -138,6 +138,11 @@ describe("private no-model room/canvas actual loopback HTTP", () => {
       const offer = await f.call(f.host, prefix + "/action-offers", { share_id: share.shareId, requester_profile_id: f.guestId, expected_document_revision: 0, coordinates: { x: .4, y: .6 } });
       const request = await f.call(f.guest, prefix + "/action-requests", { offer_id: offer.body.offerId, expected_offer_revision: 1 }); await waiting;
       if (failure === "session") await getPool().query("UPDATE helix_account_sessions SET status='signed_out' WHERE session_id=$1", [decodeURIComponent(f.guest.cookie.split("=")[1])]);
+      if (failure === "legacy_null_public_session") {
+        await getPool().query("UPDATE helix_accounts SET provider='auth0' WHERE profile_id=$1", [f.guestId]);
+        await getPool().query("UPDATE helix_account_sessions SET expires_at=NULL WHERE session_id=$1",
+          [decodeURIComponent(f.guest.cookie.split("=")[1])]);
+      }
       if (failure === "revoke") await f.call(f.host, prefix + `/action-offers/${offer.body.offerId}/revoke`, { expected_offer_revision: 1 });
       if (["epoch", "revision", "deadline"].includes(failure)) f.service.deps.store.transaction(state => {
         if (failure === "epoch") state.documents[share.documentId].connectorEpoch++;

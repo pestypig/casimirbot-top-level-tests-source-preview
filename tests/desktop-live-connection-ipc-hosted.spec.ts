@@ -146,6 +146,6 @@ it("aborts an active hosted turn and closes retained context before replacing it
   expect(save).not.toHaveBeenCalled();
   finishCleanup(true);
   expect(await changing).toMatchObject({ ok: true, code: "saved", cleanupConfirmed: false });
-  expect(save).toHaveBeenCalledWith(account.profileId, replacement);
+  expect(save).toHaveBeenCalledWith(account.profileId, replacement, true);
   expect(await running).toMatchObject({ ok: false });
 });

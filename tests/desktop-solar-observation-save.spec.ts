@@ -3,7 +3,9 @@ import { createHash, webcrypto } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createSolarObservationSaver, isSolarObservationSaveSenderTrusted, solarObservationDialogDestination } from "../apps/desktop/src/solar-observation-save";
+import { createSolarObservationOwnerGuard, createSolarObservationSaver,
+  isSolarObservationSaveSenderTrusted, parseSolarObservationSaveAccount,
+  solarObservationDialogDestination } from "../apps/desktop/src/solar-observation-save";
 import { validateObservationReplay } from "../shared/solar-observation-replay";
 
 const directories: string[] = [];
@@ -24,6 +26,34 @@ const destination = async () => {
   return path.join(directory, "observation.json");
 };
 describe("bounded native observation save", () => {
+  it.each(["developer", "user"] as const)("admits a signed-in %s owner", accountType => {
+    expect(parseSolarObservationSaveAccount({ session: {
+      session_id: "account_session:solar-owner-1", status: "active",
+      profile: { profile_id: "solar-owner", auth_mode: "web_auth" },
+      account_policy: { account_type: accountType },
+    } })).toEqual({ sessionId: "account_session:solar-owner-1",
+      profileId: "solar-owner", accountType, baseAccountType: "user" });
+  });
+  it("rejects guest, signed-out, and mismatched owner sessions", async () => {
+    const active = { session_id: "account_session:solar-owner-1", status: "active",
+      profile: { profile_id: "solar-owner", auth_mode: "web_auth" },
+      account_policy: { account_type: "user" } };
+    expect(parseSolarObservationSaveAccount({ session: { ...active,
+      profile: { ...active.profile, auth_mode: "guest" } } })).toBeNull();
+    expect(parseSolarObservationSaveAccount({ session: { ...active,
+      profile: { ...active.profile, auth_mode: "unknown" } } })).toBeNull();
+    expect(parseSolarObservationSaveAccount({ session: { ...active, status: "signed_out" } })).toBeNull();
+    vi.stubGlobal("crypto", webcrypto);
+    const file = await destination();
+    let current = parseSolarObservationSaveAccount({ session: active });
+    const authorize = createSolarObservationOwnerGuard(async () => current);
+    const result = await createSolarObservationSaver({ authorize, selectDestination: async () => {
+      current = { ...current!, sessionId: "account_session:other-owner-1" };
+      return file;
+    } })(snapshot());
+    expect(result.status).toBe("failed");
+    await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+  });
   it("distinguishes explicit cancellation from an incomplete native destination result", async () => {
     expect(solarObservationDialogDestination({ canceled: true })).toBeNull();
     expect(solarObservationDialogDestination({ canceled: true, filePath: "ignored.json" })).toBeNull();

@@ -122,6 +122,55 @@ describe("reviewed private package archive", () => {
 });
 
 describe("native private installation selection", () => {
+  it("renews only the same reviewed bytes and preserves the exact installation identity", async () => {
+    const s = setup(), f = fixture();
+    const original = await s.store.install(owner, f.review, s.write(f));
+    const successor = { ...f.review, policyRevision: "private-fixture-v2", expiresAt: "2026-10-27T00:00:00.000Z" };
+    const renewed = await s.store.renewReviewedSelection(owner, f.review, successor);
+    expect(renewed).toEqual({ ...original, policyRevision: successor.policyRevision });
+    expect(renewed?.installationRef).toBe(original.installationRef);
+    expect(renewed?.installedAt).toBe(original.installedAt);
+    expect(await s.store.inspect(owner, successor)).toEqual(renewed);
+    expect(await s.store.renewReviewedSelection(owner, f.review, successor)).toEqual(renewed);
+    expect(s.stopAndFence).toHaveBeenCalledTimes(2); // install, then one renewal
+  });
+  it("refuses changed bytes, unknown predecessor and changed installed files before renewal", async () => {
+    const s = setup(), f = fixture();
+    const original = await s.store.install(owner, f.review, s.write(f));
+    const successor = { ...f.review, policyRevision: "private-fixture-v2", expiresAt: "2026-10-27T00:00:00.000Z" };
+    await expect(s.store.renewReviewedSelection(owner, f.review, { ...successor, archiveSha256: "f".repeat(64) }))
+      .rejects.toThrow("package_review_successor_mismatch");
+    await expect(s.store.renewReviewedSelection(owner, { ...f.review, policyRevision: "unknown" }, successor))
+      .rejects.toThrow("package_review_predecessor_mismatch");
+    const content = path.join(s.scope(f.review), "versions", f.review.archiveSha256, "app", "clock.cjs");
+    fs.appendFileSync(content, "changed");
+    await expect(s.store.renewReviewedSelection(owner, f.review, successor))
+      .rejects.toThrow("package_installed_bytes_changed");
+    expect(JSON.parse(fs.readFileSync(path.join(s.scope(f.review), "selected.json"), "utf8"))).toEqual(original);
+  });
+  it.each([
+    { publisher: "publisher:other" },
+    { platforms: [process.platform, "other-platform"] },
+    { minNodeMajor: 23 },
+    { privateOnly: false },
+  ])("refuses a review that changes the admitted package scope: %j", async change => {
+    const s = setup(), f = fixture();
+    const original = await s.store.install(owner, f.review, s.write(f));
+    const successor = { ...f.review, ...change, policyRevision: "private-fixture-v2",
+      expiresAt: "2026-10-27T00:00:00.000Z" } as ReviewedEnvironmentPackage;
+    await expect(s.store.renewReviewedSelection(owner, f.review, successor))
+      .rejects.toThrow("privateOnly" in change
+        ? "package_review_invalid_or_expired" : "package_review_successor_mismatch");
+    expect(JSON.parse(fs.readFileSync(path.join(s.scope(f.review), "selected.json"), "utf8"))).toEqual(original);
+  });
+  it("keeps the prior selection when owner authority disappears after the renewal fence", async () => {
+    const s = setup(), f = fixture();
+    const original = await s.store.install(owner, f.review, s.write(f));
+    const successor = { ...f.review, policyRevision: "private-fixture-v2", expiresAt: "2026-10-27T00:00:00.000Z" };
+    s.authorize.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("revoked"));
+    await expect(s.store.renewReviewedSelection(owner, f.review, successor)).rejects.toThrow("revoked");
+    expect(JSON.parse(fs.readFileSync(path.join(s.scope(f.review), "selected.json"), "utf8"))).toEqual(original);
+  });
   it("persists exact owner/device bytes across a new store, with no execution or grants", async () => {
     const s = setup(), f = fixture();
     const receipt = await s.store.install(owner, f.review, s.write(f));

@@ -243,12 +243,12 @@ describe("native personal live connection", () => {
     const {store,fetchImpl}=setup();
     expect((await store.test("owner","https://untrusted.test" as never)).code).toBe("request_rejected");
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect((await store.test("owner","gpt-realtime-2.1-mini")).code).toBe("model_access_confirmed");
+    expect((await store.test("owner","gpt-realtime-2.1-mini",true)).code).toBe("model_access_confirmed");
   });
   it("rejects stale model tests after key replacement",async()=>{
     let resolve!: (r:Response)=>void;
     const {store}=setup(vi.fn(()=>new Promise<Response>(r=>{resolve=r;})));
-    const test=store.test("owner","gpt-realtime-2.1"); store.save("owner",secret); resolve(new Response("{}"));
+    const test=store.test("owner","gpt-realtime-2.1",true); store.save("owner",secret); resolve(new Response("{}"));
     expect((await test).code).toBe("account_changed");
   });
   it("rejects foreign windows, subframes, unknown fields and signed-out accounts",async()=>{
@@ -263,6 +263,41 @@ describe("native personal live connection", () => {
     readAccount.mockRejectedValueOnce(Error(secret));
     expect(await handle({sender,senderFrame:mainFrame},{action:"inspect"})).toEqual({ok:false,code:"sign_in_required"});
     expect((await handle({sender,senderFrame:mainFrame},{action:"save",key:secret})).ok).toBe(true);
+  });
+  it("admits an ordinary owner's own-key conversation without sharing it across profiles",async()=>{
+    const {store}=setup();
+    const mainFrame={url:"http://localhost/desktop"};
+    const sender={mainFrame,isDestroyed:()=>false};
+    let account={profileId:"ordinary-owner",sessionId:"account_session:11111111",accountType:"user" as const};
+    const send=vi.spyOn(store,"sendConversation").mockResolvedValue({ok:true,code:"conversation_ready",
+      conversation:{active:true,messages:[{role:"assistant",text:"Owner answer"}]}});
+    const handle=createLiveConnectionIpc({store,mainSender:()=>sender,
+      trustedUrl:url=>url===mainFrame.url,readAccount:async()=>account});
+    const event={sender,senderFrame:mainFrame};
+    expect((await handle(event,{action:"inspect"})).state).toEqual({configured:false,source:"none"});
+    expect((await handle(event,{action:"test_chat"})).code).toBe("missing_key");
+    expect((await handle(event,{action:"save",key:secret})).ok).toBe(true);
+    expect((await handle(event,{action:"conversation_send",prompt:"Own-key question",turn_id:turnA})).code)
+      .toBe("conversation_ready");
+    expect(send).toHaveBeenCalledWith(account.profileId,account.sessionId,"Own-key question",turnA,false);
+    account={...account,profileId:"another-owner",sessionId:"account_session:22222222"};
+    expect((await handle(event,{action:"inspect"})).state).toEqual({configured:false,source:"none"});
+    expect((await handle(event,{action:"conversation_inspect"})).conversation).toEqual({active:false,messages:[]});
+  });
+  it("shows the launcher key only while the current account is a developer",async()=>{
+    const {store}=setup();
+    const mainFrame={url:"http://localhost/desktop"};
+    const sender={mainFrame,isDestroyed:()=>false};
+    let account={profileId:"owner",sessionId:"account_session:11111111",accountType:"developer" as "developer"|"user"};
+    const handle=createLiveConnectionIpc({store,mainSender:()=>sender,
+      trustedUrl:url=>url===mainFrame.url,readAccount:async()=>account});
+    const event={sender,senderFrame:mainFrame};
+    expect((await handle(event,{action:"inspect"})).state).toEqual({configured:true,source:"launcher"});
+    account={...account,accountType:"user"};
+    expect((await handle(event,{action:"inspect"})).state).toEqual({configured:false,source:"none"});
+    expect((await handle(event,{action:"conversation_send",prompt:"Do not spend developer key",turn_id:turnA})).code)
+      .toBe("missing_key");
+    expect(store.keyForProfile(account.profileId)).toBeNull();
   });
   it("admits Gemini key changes only from the trusted current profile frame", async () => {
     const { store } = setup();

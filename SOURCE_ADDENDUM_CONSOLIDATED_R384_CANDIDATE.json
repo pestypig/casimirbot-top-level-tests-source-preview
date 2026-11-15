@@ -1,0 +1,404 @@
+{
+  "schema": "casimirbot.consolidated_source_addendum.v1",
+  "status": "private_working_copy_not_published",
+  "public_base_head": "2923d07e7a9a5a8c96588f1dc3a0f97b6d5fac4a",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "private_package": "R384",
+  "private_executable_sha256": "bfe1a57c6443fdcbd420fd0ec428aeafb620edf5a0955382c2ef0faf64995c8a",
+  "files": [
+    {
+      "path": "tests/codex-stream-read-grants.spec.ts",
+      "canonical_sha256": "f0c34ce41896adc3b10d0d1bb9a46a95a82517d664a440b58914438e821d1082",
+      "export_sha256": "f0c34ce41896adc3b10d0d1bb9a46a95a82517d664a440b58914438e821d1082",
+      "previous_public_sha256": "573c1a9c70d3f6d772c3b3161f8a3f4f72ce682b78354a95612268059037c42d",
+      "bytes": 5601,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "006.diff"
+    },
+    {
+      "path": "tests/desktop-active-account-session.spec.ts",
+      "canonical_sha256": "1cbd6f8632e5a51d8e30c3c0464f0cfc83e2256c84b84326f2d4c8dececcab2f",
+      "export_sha256": "1cbd6f8632e5a51d8e30c3c0464f0cfc83e2256c84b84326f2d4c8dececcab2f",
+      "previous_public_sha256": "4dfef0dce9f0abca9093ae83709d16165e0160e0faff6152b68db4edd2ce0d75",
+      "bytes": 6236,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "007.diff"
+    },
+    {
+      "path": "tests/desktop-auth0-account-link.spec.ts",
+      "canonical_sha256": "833c46270ae1cc9092413abbf4ab647870daa23934f75b94dbdac9e5c6eeb13a",
+      "export_sha256": "833c46270ae1cc9092413abbf4ab647870daa23934f75b94dbdac9e5c6eeb13a",
+      "previous_public_sha256": "0d6d93b51b11d83b5bea9834a45c23675bc7d866b36df2ac986bb3b086ba1e06",
+      "bytes": 7918,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "008.diff"
+    },
+    {
+      "path": "tests/desktop-auth0-loopback-callback.spec.ts",
+      "canonical_sha256": "d8d3c49c7ccdfc14c499dcfd458b1cfe2e9859eacedd6661b696918ee3055a79",
+      "export_sha256": "a08b8b7e381891058d71e8efe8e2892015595bb942cd766e3c238313be76e65e",
+      "previous_public_sha256": "04eb1f11531b67f67f5d6a57860791a9d7a138eb1a344e9219175e8be2258bd2",
+      "bytes": 8248,
+      "transformation": [
+        "CRLF to LF"
+      ],
+      "diff_review": "009.diff"
+    },
+    {
+      "path": "tests/desktop-device-identity.spec.ts",
+      "canonical_sha256": "08b1575d49ed64486d5c8fb906b4e6c0d5a254d61f4950ce0ec98f65e7f7c6b5",
+      "export_sha256": "08b1575d49ed64486d5c8fb906b4e6c0d5a254d61f4950ce0ec98f65e7f7c6b5",
+      "previous_public_sha256": "b0709470624b5d6d92903619bb5d84c52294830f6e99189b34488499d0abe074",
+      "bytes": 2055,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "010.diff"
+    },
+    {
+      "path": "tests/desktop-environment-clock-host-preparation-budget.spec.ts",
+      "canonical_sha256": "5bed819f5082e391f78bae6f363fca378c39d2835da0de914f2514428010c717",
+      "export_sha256": "5bed819f5082e391f78bae6f363fca378c39d2835da0de914f2514428010c717",
+      "previous_public_sha256": "0e7211be708e6b7e49ed464f36c639a48a85b488cd2eb77a7f5c07b66cfb6a14",
+      "bytes": 5435,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "011.diff"
+    },
+    {
+      "path": "tests/desktop-environment-clock-permission.spec.ts",
+      "canonical_sha256": "05aa943cb4fcf78f56d26475c8150616e0fb9b77e4c191119bbe06a1455e1c7a",
+      "export_sha256": "05aa943cb4fcf78f56d26475c8150616e0fb9b77e4c191119bbe06a1455e1c7a",
+      "previous_public_sha256": "73609a1b621239426d939c11ef5560d2c298ec54d75a1583bc41bbaa0e5ec754",
+      "bytes": 8417,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "012.diff"
+    },
+    {
+      "path": "tests/desktop-environment-package-installation.spec.ts",
+      "canonical_sha256": "5c5dcc048bc3edd534dfae04d5ea0e3cb6cb59282b84c0a62e37bba48491b34a",
+      "export_sha256": "5c5dcc048bc3edd534dfae04d5ea0e3cb6cb59282b84c0a62e37bba48491b34a",
+      "previous_public_sha256": "565bf54fcd4c31c767efb16eae4757fea205fca62ae6f425eea619aa6e4a4c53",
+      "bytes": 18976,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "013.diff"
+    },
+    {
+      "path": "tests/desktop-environment-private-install.spec.ts",
+      "canonical_sha256": "2749402f8f1da6e4cac59d01072dd1a47bb54aade712969566c5c662796fac9e",
+      "export_sha256": "2749402f8f1da6e4cac59d01072dd1a47bb54aade712969566c5c662796fac9e",
+      "previous_public_sha256": "2153c2c3f504466930e21bcde5db7bb4b41d9d03cbe0ed96327e40641d0f3bb6",
+      "bytes": 11483,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "014.diff"
+    },
+    {
+      "path": "tests/desktop-environment-private-runtime-access.spec.ts",
+      "canonical_sha256": "d22397cdda19c746cca87af0ecf7c62c185a28b1b7dd33697dcc3ec96d4e34c9",
+      "export_sha256": "d22397cdda19c746cca87af0ecf7c62c185a28b1b7dd33697dcc3ec96d4e34c9",
+      "previous_public_sha256": "bc291b744e1f14231b22df3539980240ddeb246b4656ddeb344170c071972eb1",
+      "bytes": 8737,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "015.diff"
+    },
+    {
+      "path": "tests/desktop-environment-private-runtime-artifacts.spec.ts",
+      "canonical_sha256": "eea27dde44f1efb8a46d14cebb7abcd86e03f5703fb76088f2f4568fc03e3ab7",
+      "export_sha256": "eea27dde44f1efb8a46d14cebb7abcd86e03f5703fb76088f2f4568fc03e3ab7",
+      "previous_public_sha256": "883ae470e41d3fd72e141a3430462b17e806fcaeec7a61e58b4f2d39e731068d",
+      "bytes": 11247,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "016.diff"
+    },
+    {
+      "path": "tests/desktop-friends-parties-coordination-broker.spec.ts",
+      "canonical_sha256": "247c5a65041ad0222d297a31773dbb92933ddc80dfa1f16df3786bfb45bfda84",
+      "export_sha256": "41fd90e372ca76a3a96b2ec457e8004c113069ef0e0245195a9dfd8a0cf0c142",
+      "previous_public_sha256": "58eab0da347be58e29f762a5fa4e1fad135c2535e0577bd2b89c966c8f99f6b6",
+      "bytes": 12730,
+      "transformation": [
+        "CRLF to LF"
+      ],
+      "diff_review": "017.diff"
+    },
+    {
+      "path": "tests/desktop-host-security.spec.ts",
+      "canonical_sha256": "694a6009e5dd0b2f606d47af670c11cc387fc8c3f90fd5c3ee1f3b7f97581da6",
+      "export_sha256": "d86998cd3718a4f0249906514136a97938edb89f1cb1f0d780e2b2e7ffce5c84",
+      "previous_public_sha256": "634b0ec6c8076f8b5fa2d987e21fc4a1a6d930c4788fb15b47af76c0cf9d4c94",
+      "bytes": 13789,
+      "transformation": [
+        "CRLF to LF"
+      ],
+      "diff_review": "018.diff"
+    },
+    {
+      "path": "tests/desktop-live-connection-ipc-hosted.spec.ts",
+      "canonical_sha256": "513335602f9b2849d21798f686fd7ddca0869c23b1899ff8299c991de9849feb",
+      "export_sha256": "513335602f9b2849d21798f686fd7ddca0869c23b1899ff8299c991de9849feb",
+      "previous_public_sha256": "27b439e02678bd8d77bbb02106a943d1a4790c3a51a723c83fe820511ba411f0",
+      "bytes": 8546,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "019.diff"
+    },
+    {
+      "path": "tests/desktop-live-connection.spec.ts",
+      "canonical_sha256": "0c03d421d28fcb9ef89ed8406726fba6780ff3b90831b2eb29c678033885483a",
+      "export_sha256": "0c03d421d28fcb9ef89ed8406726fba6780ff3b90831b2eb29c678033885483a",
+      "previous_public_sha256": "0e6470dcdaf517f012cb5aba5bdb9475e750c157f9d5a7b3a43eb531216b88d8",
+      "bytes": 28738,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "020.diff"
+    },
+    {
+      "path": "tests/desktop-managed-ai-device-link.spec.ts",
+      "canonical_sha256": "0a467ff990c683d6ceb3baa6c82014e1256ecf0c7948a7273d2f5d0a14e14509",
+      "export_sha256": "feee2c0ac905ca8927fa53b98fe25ad2a745dd1ebbc83b0bedc4c611a8bf83ab",
+      "previous_public_sha256": "11ecc40cc0454fad776bcbc49d8aeff85bfd5656a928583633c1d7fd61d2a98b",
+      "bytes": 15823,
+      "transformation": [
+        "CRLF to LF",
+        "Replace realistic Auth0 account fixture with explicit synthetic 24-hex subject; storage hash remains computed from fixture."
+      ],
+      "diff_review": "021.diff"
+    },
+    {
+      "path": "tests/desktop-mcp-tunnel-recovery-supervisor.spec.ts",
+      "canonical_sha256": "3e00222a09a849fe6575db004eef4ed8c06f0ab3a5a0cab2771f66bcb9f3d9fd",
+      "export_sha256": "3e00222a09a849fe6575db004eef4ed8c06f0ab3a5a0cab2771f66bcb9f3d9fd",
+      "previous_public_sha256": "113d0b28c8605fad93fe86828f939e53be75dc9f112ac72647a6b6e1f1553ff1",
+      "bytes": 10032,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "022.diff"
+    },
+    {
+      "path": "tests/desktop-mcp-tunnel-transition-executor.spec.ts",
+      "canonical_sha256": "cd8ac7a8c0d83d76e66a05e0d586691ff226fdb437fa6279de1c54463d13ffe5",
+      "export_sha256": "cd8ac7a8c0d83d76e66a05e0d586691ff226fdb437fa6279de1c54463d13ffe5",
+      "previous_public_sha256": "e88ccd9afd6114f3602c075ad07e34164e73f59ddde5660462c9b5e4a4bb9df1",
+      "bytes": 21578,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "023.diff"
+    },
+    {
+      "path": "tests/desktop-mcp-tunnel.spec.ts",
+      "canonical_sha256": "5b67567975915b9abd0e977f91e16045d94a03b1f9058e4606119414257ff0fe",
+      "export_sha256": "99bb0cd4dcb46a1b61274767a16aadfd5af85e48106eb6431fe44e8be2f0c775",
+      "previous_public_sha256": "4d093d91677de51192710fe935c83a14ff4b399efb77cfc645d32998f0742935",
+      "bytes": 40728,
+      "transformation": [
+        "CRLF to LF"
+      ],
+      "diff_review": "024.diff"
+    },
+    {
+      "path": "tests/desktop-provider-credential-broker.spec.ts",
+      "canonical_sha256": "57c659aa90cc482456274190347533a30dcb63fd205e458591a4ff81bba48155",
+      "export_sha256": "57c659aa90cc482456274190347533a30dcb63fd205e458591a4ff81bba48155",
+      "previous_public_sha256": "7469e16e6c4927c34fad19cf8f43d8dc6931e8d58afd68f6966c05f2df6e1d80",
+      "bytes": 9991,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "025.diff"
+    },
+    {
+      "path": "tests/desktop-release-signing.spec.ts",
+      "canonical_sha256": "23bfc9414039231a0212f38286443a7b212839a7d861f7b98ead9da79736be7d",
+      "export_sha256": "23bfc9414039231a0212f38286443a7b212839a7d861f7b98ead9da79736be7d",
+      "previous_public_sha256": "dccbb4c638b90ba4c13026fef4067873b9e4815dbced9b7c3960a2d8515f09b2",
+      "bytes": 13450,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "026.diff"
+    },
+    {
+      "path": "tests/desktop-release-slice.spec.ts",
+      "canonical_sha256": "902630a33709a49e0574f5db32afb380bcb2303a8ddf58af5afaaf1fae7b7e60",
+      "export_sha256": "902630a33709a49e0574f5db32afb380bcb2303a8ddf58af5afaaf1fae7b7e60",
+      "previous_public_sha256": "8b2f8418424c0820bf786ba1fc91d8f2993765ab355b21cad0648302ddd7410a",
+      "bytes": 9279,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "027.diff"
+    },
+    {
+      "path": "tests/desktop-service-environment.spec.ts",
+      "canonical_sha256": "c03dc42042e7f9d9a1ba732b12771055427975215d47dd46e50227d94c69ab6d",
+      "export_sha256": "c03dc42042e7f9d9a1ba732b12771055427975215d47dd46e50227d94c69ab6d",
+      "previous_public_sha256": "917951753aa79a6a7dbf0d92d41b2d6c40c9f2099c1fc30697c42a93f2f90bee",
+      "bytes": 22851,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "028.diff"
+    },
+    {
+      "path": "tests/desktop-site-release-metadata.spec.ts",
+      "canonical_sha256": "b30598dd66bfc291e883f7777b3c5bbe5e9558208b3e691d8aabda1bff5cfe58",
+      "export_sha256": "c8dfc5376fd4d14a9b6ffa2f742a21a33ca97958d8408aa91527bf9ac249055b",
+      "previous_public_sha256": "e2b307bc428129c0c23129146decccfd2b87c14770099590917713f10e9f0d91",
+      "bytes": 13540,
+      "transformation": [
+        "CRLF to LF"
+      ],
+      "diff_review": "029.diff"
+    },
+    {
+      "path": "tests/desktop-solar-observation-save.spec.ts",
+      "canonical_sha256": "5f3bdeb4bead3cd7acda4d514a648aacc1c004bfbd6d01c3ee47d93d6e14b914",
+      "export_sha256": "5f3bdeb4bead3cd7acda4d514a648aacc1c004bfbd6d01c3ee47d93d6e14b914",
+      "previous_public_sha256": "e06ba138ffead8314a16a429f5593bc79c44c5d11cad42cca29eff2f619b7bbb",
+      "bytes": 9064,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "030.diff"
+    },
+    {
+      "path": "tests/desktop-update-channel.spec.ts",
+      "canonical_sha256": "b7cb32dc9e109f74468d0cf0589d05485df34931596eb655f3bf2b5659535e40",
+      "export_sha256": "b7cb32dc9e109f74468d0cf0589d05485df34931596eb655f3bf2b5659535e40",
+      "previous_public_sha256": "a6773af37113f005f3f0bd0374892e547f8857e57415ecf0920cd17ceb5b117c",
+      "bytes": 4874,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "031.diff"
+    },
+    {
+      "path": "tests/desktop-update-manifest.spec.ts",
+      "canonical_sha256": "de3028dd5685dc3a3790392bd887639addb525196afbb4c959f11e3ea44bbb27",
+      "export_sha256": "f08d151def47fc7672892c0cab9687f332b969b4bfe6574c00d26cea183036b7",
+      "previous_public_sha256": "7e1c2cb1121383b75975e706c8afe4c1af350b1c8c8209dfe790aef35df245b4",
+      "bytes": 4896,
+      "transformation": [
+        "CRLF to LF"
+      ],
+      "diff_review": "032.diff"
+    },
+    {
+      "path": "tests/desktop-updater.spec.ts",
+      "canonical_sha256": "f83903560ae88089efe53eedbe043fe2c5772edd03f978903384cf95b306dead",
+      "export_sha256": "f83903560ae88089efe53eedbe043fe2c5772edd03f978903384cf95b306dead",
+      "previous_public_sha256": "d0c02e535a37beb7a821bf685ab4a95eb74d4f41c4a94d26bcb243e18b465db7",
+      "bytes": 13656,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "033.diff"
+    },
+    {
+      "path": "tests/desktop/codex-conversation-reader.spec.ts",
+      "canonical_sha256": "5f6f0f90e85c0b0c60597b6581dbfc8c36cc00eada44ea5450ce6c5e11ff7d7f",
+      "export_sha256": "bc12c2cac9afac5a13a7fe621fd66d632c3f8edd8a37437d2081e0e2b87a558d",
+      "previous_public_sha256": "3ec490eae198e24b5fca67de7c8e081d79055ef161b0e17b3f22362a34c2a6c6",
+      "bytes": 9988,
+      "transformation": [
+        "CRLF to LF"
+      ],
+      "diff_review": "034.diff"
+    },
+    {
+      "path": "tests/desktop/preload-mirror-build.spec.ts",
+      "canonical_sha256": "45363aba063dc426fcb5d466e5c9ec32ac854b903baf91844ecaf0dcd0b9080c",
+      "export_sha256": "45363aba063dc426fcb5d466e5c9ec32ac854b903baf91844ecaf0dcd0b9080c",
+      "previous_public_sha256": "f325da97a08e2e927e4fa3d26bbd28d6b8a5bc53bd320bc782cbfa0ef4573cd2",
+      "bytes": 1459,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "035.diff"
+    },
+    {
+      "path": "tests/local-developer-usb.spec.ts",
+      "canonical_sha256": "ab3f821e8f18d091d606df2f01259b94c924d5634cb312cac1254eb8f536b402",
+      "export_sha256": "ab3f821e8f18d091d606df2f01259b94c924d5634cb312cac1254eb8f536b402",
+      "previous_public_sha256": "e072a0d587c4d8cfcd0b084276b2ec11d68662cdb4293109416c503e932c74cc",
+      "bytes": 35597,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "036.diff"
+    },
+    {
+      "path": "tests/local-reference-canvas-http.spec.ts",
+      "canonical_sha256": "f0943cf0cefd4be928cbbff23dece2b5d8959d23ed78731c06483ae0f65890f2",
+      "export_sha256": "0f4e1fb0fef8f7769a55d47e1433ed3e6c32b4147405921739c75cbe1f0c5417",
+      "previous_public_sha256": "70e0557e0fd2a00a9de72a686f9db95a98659277ac742e1e0f5427405b9dd42e",
+      "bytes": 17914,
+      "transformation": [
+        "CRLF to LF"
+      ],
+      "diff_review": "037.diff"
+    },
+    {
+      "path": "tests/nhm2-regional-support-function-atlas.spec.ts",
+      "canonical_sha256": "50b28b4383f4c33c82533428fb276af3cdc5dda354f4e5583fdadb6d9f1ff152",
+      "export_sha256": "50b28b4383f4c33c82533428fb276af3cdc5dda354f4e5583fdadb6d9f1ff152",
+      "previous_public_sha256": "39443b377cd4a6ef4a5a6b0d5d4daa285855421b72302c22bf0833da3c7fdfc3",
+      "bytes": 15623,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "038.diff"
+    },
+    {
+      "path": "tests/oauth-diagnostic-journal.spec.ts",
+      "canonical_sha256": "2f878c7281acfb8e5902b69f6bf482ebf1b47fb84522e35d648378805c7e9d4c",
+      "export_sha256": "2f878c7281acfb8e5902b69f6bf482ebf1b47fb84522e35d648378805c7e9d4c",
+      "previous_public_sha256": "00ca21f36ae9aa36a461f26391bafd42a64b1e2b3d1105609c3c2411ade2416f",
+      "bytes": 1738,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "039.diff"
+    },
+    {
+      "path": "tests/star-sim.jobs.spec.ts",
+      "canonical_sha256": "bd198a1a916a9a310e39fe80e74765a24bf35037cfbf42c2f4e6c5de4437f593",
+      "export_sha256": "bd198a1a916a9a310e39fe80e74765a24bf35037cfbf42c2f4e6c5de4437f593",
+      "previous_public_sha256": "9855a8fc10f284684a4b467d6f7959df1a8b3282c6f362a0d561770f4476b1fb",
+      "bytes": 6936,
+      "transformation": [
+        "identity"
+      ],
+      "diff_review": "040.diff"
+    }
+  ],
+  "limits": [
+    "Private working-copy proposal, not published. Canonical source freeze and final public approval are pending.",
+    "Selected first-party source changes only; private platform history, profiles, artifacts and credentials are excluded.",
+    "Dependencies and optional research/disclosure surfaces remain under review; this segmented preview is not a standalone application.",
+    "Local fixture tests do not prove signed installed acceptance, live authentication, game actions or scientific/physical results.",
+    "The complete proposed tree and reachable public history still require scan/adjudication before publication."
+  ]
+}

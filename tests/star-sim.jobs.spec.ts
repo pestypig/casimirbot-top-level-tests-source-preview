@@ -50,6 +50,40 @@ afterEach(async () => {
 });
 
 describe("star-sim job lifecycle", () => {
+  it("requires a signed-in developer profile for owner-bound routes", async () => {
+    const app = await buildApp();
+    await request(app).get(`/api/star-sim/v1/profile/jobs/${"0".repeat(8)}-0000-0000-0000-000000000000`).expect(401);
+    await request(app).post("/api/star-sim/v1/profile/jobs").send({}).expect(401);
+  });
+
+  it("keeps owner-bound jobs off legacy reads and requires the exact result hash", async () => {
+    const app = await buildApp();
+    const jobsModule: StarSimJobsModule = await import("../server/modules/starsim/jobs");
+    const artifactsModule: StarSimArtifactsModule = await import("../server/modules/starsim/artifacts");
+    const owner = { tenantId: "desktop:test", accountProfileId: "profile-1" };
+    const other = { tenantId: "desktop:test", accountProfileId: "profile-2" };
+    const job = await jobsModule.submitStarSimJobWithMeta({
+      target: { object_id: "sun", name: "Sun", epoch_iso: "2026-01-01T00:00:00.000Z" },
+      requested_lanes: ["classification"],
+    }, { owner });
+    await vi.waitFor(async () => {
+      expect((await jobsModule.getOwnedStarSimJob(owner, job.job_id))?.status).toBe("completed");
+    }, { timeout: 5000, interval: 40 });
+    const manifest = await artifactsModule.readPersistedStarSimJobManifest(job.job_id);
+    expect(manifest?.owner).toEqual(owner);
+    expect(manifest?.result_hash).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect(await jobsModule.getOwnedStarSimJob(other, job.job_id)).toBeNull();
+    expect(await jobsModule.getStarSimJob(job.job_id)).toBeNull();
+    await request(app).get(`/api/star-sim/v1/jobs/${job.job_id}`).expect(404);
+    expect(await artifactsModule.readOwnedPersistedStarSimJobEvidence(other, job.job_id,
+      manifest!.result_hash!)).toBeNull();
+    const exact = await artifactsModule.readOwnedPersistedStarSimJobEvidence(owner, job.job_id,
+      manifest!.result_hash!);
+    expect(exact?.resultHash).toBe(manifest!.result_hash);
+    await expect(artifactsModule.readOwnedPersistedStarSimJobEvidence(owner, job.job_id,
+      `sha256:${"0".repeat(64)}`)).rejects.toThrow("STAR_SIM_EVIDENCE_INTEGRITY_FAILURE");
+  });
+
   it("dedupes identical concurrent job submissions", async () => {
     const app = await buildApp();
     const payload = {

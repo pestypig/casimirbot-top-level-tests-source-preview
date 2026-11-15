@@ -7,6 +7,7 @@ import { PRIVATE_CLOCK_INSTALL_REVIEW as review } from "../shared/environment-pr
 import type { PrivateClockBrokerRequest } from "../apps/desktop/src/environment-private-clock-broker";
 import type { PrivateEnvironmentState } from "../shared/desktop-environment-home";
 import { desktopMcpClientRef } from "../server/auth/helix-desktop-mcp-identity";
+import predecessorReview from "../apps/desktop/environment-packages/system-clock/reviewed-private.json";
 
 const fixture = () => {
   const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "casimirbot-clock-permission-")), session = {};
@@ -27,6 +28,18 @@ const fixture = () => {
     expire: () => { now = Date.parse(review.expiresAt); } };
 };
 describe("native exact clock MCP permission", () => {
+  it("treats the exact expired predecessor grant as denied until fresh owner approval", async () => {
+    const s = fixture();
+    await s.permission.grant(s.session, s.installationRef);
+    const file = path.join(s.root, "private-clock-mcp-permission.json");
+    const old = JSON.parse(fs.readFileSync(file, "utf8"));
+    fs.writeFileSync(file, JSON.stringify({ ...old, reviewRevision: predecessorReview.policyRevision,
+      expiresAt: predecessorReview.expiresAt }) + "\n");
+    const restarted = new PrivateClockMcpPermission(s.input);
+    expect(await restarted.inspect(s.session)).toMatchObject({ allowed: false });
+    await expect(restarted.authorize(s.request)).rejects.toThrow("private_clock_permission_not_granted");
+    expect(await restarted.grant(s.session, s.installationRef)).toMatchObject({ allowed: true });
+  });
   it("defaults denied and inspection does not create permission files", async () => {
     const s = fixture(); expect(await s.permission.inspect(s.session)).toMatchObject({ allowed: false });
     await expect(s.permission.authorize(s.request)).rejects.toThrow("private_clock_permission_not_granted");

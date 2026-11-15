@@ -174,7 +174,7 @@ describe("native Auth0 loopback return", () => {
       expect(claim.status).toBe(200);
       expect(claim.headers.get("set-cookie")).toContain("helix_session=");
       expect(claim.headers.get("set-cookie")).toContain("HttpOnly");
-      expect(controller.complete).toHaveBeenCalledWith({ code: "valid-code-123", state });
+      expect(controller.complete).toHaveBeenCalledWith({ code: "valid-code-123", state }, null);
     } finally {
       await new Promise<void>((resolve, reject) =>
         service.close((error) => error ? reject(error) : resolve()));

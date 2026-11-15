@@ -1,0 +1,31 @@
+{
+  "schema": "casimirbot.room_callback_detail_source_addendum.v1",
+  "status": "private_working_copy_not_published",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "packaged_in_r384": false,
+  "files": [
+    {
+      "path": "tests/oauth-diagnostic-journal.spec.ts",
+      "previous_canonical_sha256": "2f878c7281acfb8e5902b69f6bf482ebf1b47fb84522e35d648378805c7e9d4c",
+      "canonical_sha256": "3500a1dd5aeb4aad391f4837c1d5cc680a9971ec36d99817b27ecfa3bcc39caf",
+      "export_sha256": "3500a1dd5aeb4aad391f4837c1d5cc680a9971ec36d99817b27ecfa3bcc39caf",
+      "transformation": "identity",
+      "bytes": 2163
+    }
+  ],
+  "review": [
+    "Display existing typed room identity/tenant failures with specific recovery actions; no authorization condition changed.",
+    "Journal only fixed allowlisted failure categories; arbitrary callback material still maps to rejected_other."
+  ],
+  "validation": {
+    "room_panel_passed": 43,
+    "diagnostic_passed": 3,
+    "initial_runner_issue": "Journal mock requires Node; initial mixed jsdom run collected zero journal tests, followed by successful Node run."
+  },
+  "limits": [
+    "Source-only follow-up after R384; requires rebuild and installed acceptance.",
+    "Actual R384 callback cause is unconfirmed because its journal collapsed the returned error into rejected_other.",
+    "No new account approval, token read, source grant, public push or game action."
+  ]
+}

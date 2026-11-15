@@ -95,9 +95,9 @@ describe("native private environment account and artifact boundary", () => {
   it("rechecks artifact review expiry after asynchronous policy resolution", async () => {
     const s = setup(); let currentTime = now;
     s.input.now = () => currentTime;
-    s.policy.expires_at = "2026-10-02T00:00:00.000Z";
+    s.policy.expires_at = "2026-10-28T00:00:00.000Z";
     s.readPolicy.mockImplementationOnce(async () => {
-      currentTime = new Date("2026-10-01T00:00:00.000Z"); return { ...s.policy };
+      currentTime = new Date(PRIVATE_CLOCK_INSTALL_REVIEW.expiresAt); return { ...s.policy };
     });
     expect(await s.controller.install()).toMatchObject({ status: "unavailable", runtimeAvailable: false });
     expect(s.selectArchive).not.toHaveBeenCalled(); expect(fs.readdirSync(s.root)).toEqual([]);

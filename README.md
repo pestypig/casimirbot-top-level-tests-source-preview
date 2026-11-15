@@ -1,3 +1,11 @@
+## Consolidated .83 source checkpoint
+
+The [frozen selected-source inventory](SOURCE_FREEZE_DESKTOP_ALPHA83.json) pins 724 selected paths to canonical commit `7e5414c4b2eaac794f8cb0a46bfa53570631c68a`, with exact export hashes and any declared transformations or exceptions. Earlier candidate notes below are historical preparation evidence. Existing omitted-dependency and license notices remain in force. This source-only checkpoint does not establish signed-desktop, website, scientific or live-game acceptance.
+
+> A [post-R384 callback reporting follow-up](SOURCE_ADDENDUM_ROOM_CALLBACK_DETAIL_CANDIDATE.json) is included in this unpublished source proposal. It has local test evidence but is not installed in R384.
+
+> Private working-copy proposal — not published. The [R384 source addendum](SOURCE_ADDENDUM_CONSOLIDATED_R384_CANDIDATE.json) records 35 reviewed selected-file changes and exact source/export hashes. Dependency and disclosure review, source freeze, coordinated publication and signed installed acceptance remain pending. This source-only preview is not a complete build of the private application. The original snapshot description below governs unlisted files.
+
 # CasimirBot top-level test source preview
 
 This MIT-licensed, source-only preview contains **724 selected test source files** from the CasimirBot top-level `tests/` directory. [`SOURCE_SELECTION.json`](SOURCE_SELECTION.json) pins each path, byte count, SHA-256, and source Git blob. One test was changed to generate a one-pixel image fixture rather than embed an image of undocumented origin. The preview has a fresh Git history that excludes the former embedded image.
@@ -7,3 +15,8 @@ This is **not a standalone runnable test suite**. Tests import separately publis
 A synthetic Google-style `Fixture` key and other test identifiers remain in the selected source. They were reviewed as fixture data, not live credentials. A bounded Gitleaks check is documented in the private source review; scanner heuristics are not a guarantee about every value.
 
 See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for dependency and fixture boundaries. The historical platform repository, credentials, built artifacts, external datasets, and separately licensed assets are outside this source preview.
+
+
+## Consolidated candidate dependency boundaries
+
+The [current dependency disclosure](DEPENDENCY_BOUNDARIES_CURRENT_CANDIDATE.json) names 17 omitted dependencies referenced by this selected preview. These code, documentation and evidence dependencies are not supplied by this repository; their call sites and tests do not make it a standalone build. This disclosure preserves the existing selected-source boundary and does not remove those capabilities from the separate consolidated desktop/domain candidate. Private package receipts, live account/room authority, research evidence, and public release acceptance remain separate checks. This candidate is not published.

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import reviewed from "../apps/desktop/environment-packages/system-clock/reviewed-native-runtime.json";
+import reviewed from "../apps/desktop/environment-packages/system-clock/reviewed-native-runtime-2026-10-20.json";
 import { loadPrivateClockRuntimeArtifacts } from "../apps/desktop/src/environment-private-runtime-artifacts";
 import { NativePrivateClockHost } from "../apps/desktop/src/environment-private-clock-host";
 import { EnvironmentClockNativeStaging } from "../apps/desktop/src/environment-clock-native-staging";
@@ -12,7 +12,7 @@ import { PRIVATE_CLOCK_RUNTIME_PROFILE, PRIVATE_CLOCK_RUNTIME_REVISION } from ".
 import { HELIX_ENVIRONMENT_PROBE_REQUEST_V1_SCHEMA, HELIX_SYSTEM_CLOCK_READ_CAPABILITY } from "../shared/helix-environment-connector";
 
 const sha = (file: string) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const now = new Date("2026-09-26T12:00:00.000Z");
+const now = new Date("2026-10-21T12:00:00.000Z");
 let base: string, root: string, approved: string;
 describe.skipIf(process.platform !== "win32" || process.arch !== "x64")("reviewed private native clock artifacts", () => {
   beforeAll(() => {
@@ -26,7 +26,7 @@ describe.skipIf(process.platform !== "win32" || process.arch !== "x64")("reviewe
       expect(sha(path.join(approved, name))).toBe(reviewed.files[name].sha256);
       fs.copyFileSync(path.join(approved, name), path.join(root, name));
     }
-    fs.writeFileSync(".tmp/g16a-native-artifact-test-path.txt", base + "\n");
+    fs.writeFileSync(path.join(base, "fixture-location.txt"), root + "\n");
     // Retain one runtime/helper fixture for exact provenance; no old EXE cleanup.
   });
   it("loads only the frozen artifact tuple and returns immutable native configuration", () => {
@@ -71,7 +71,7 @@ describe.skipIf(process.platform !== "win32" || process.arch !== "x64")("reviewe
     expect(() => loadPrivateClockRuntimeArtifacts(alias, now)).toThrow("private_clock_runtime_path_invalid");
     // Keep the fixture link; never traverse it for cleanup.
   });
-  it.each(["2026-09-25T23:59:59Z", "2026-10-01T00:00:00Z", "invalid"])("rejects the review at %s", timestamp => {
+  it.each(["2026-10-20T21:10:16Z", reviewed.expiresAt, "invalid"])("rejects the review at %s", timestamp => {
     expect(() => loadPrivateClockRuntimeArtifacts(root, new Date(timestamp))).toThrow("private_clock_runtime_review_expired");
   });
   it("does not accept a relative root or disclose OS path errors", () => {

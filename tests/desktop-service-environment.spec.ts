@@ -1,4 +1,5 @@
 import path from "node:path";
+import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   DESKTOP_LOCAL_DATABASE_RELATIVE_PATH,
@@ -19,6 +20,123 @@ const TEST_MCP_TRANSITION_BROKER = Object.freeze({
 const TEST_DEVICE_ID = `desktop_device_${Buffer.alloc(16, 3).toString("base64url")}`;
 
 describe("desktop service environment", () => {
+  it("exposes companion disclosure only in an installed private host", () => {
+    for (const [privateBuild, packagedBuild] of [
+      [true, true], [true, false], [false, true],
+    ] as const) {
+      const environment = buildDesktopServiceEnvironment({
+        processEnv: { DISCORD_TASK_TRANSCRIPT_SHARING_ENABLED: "1" },
+        privateBuild, packagedBuild,
+        userDataPath: "C:\\Users\\person\\CasimirBot",
+        serviceOrigin: "http://127.0.0.1:43121",
+        providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+        mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+        friendsPartiesCoordinationBroker: null,
+        deviceId: TEST_DEVICE_ID,
+      });
+      expect(environment.DISCORD_TASK_TRANSCRIPT_SHARING_ENABLED)
+        .toBe(privateBuild && packagedBuild ? "1" : undefined);
+    }
+  });
+  it.each(["private", "signed"])("forwards an explicit task-read client opt-in with protected OAuth storage in a %s host", mode => {
+    const { publicKey } = generateKeyPairSync("ed25519");
+    const environment = buildDesktopServiceEnvironment({
+      processEnv: { CASIMIR_PRIVATE_SETUP_CONTRACT: "1", CASIMIR_PERSONAL_MCP_P1_CONTEXT: "1", CASIMIR_PERSONAL_MCP_P1_ISSUE: "1",
+        CASIMIR_PERSONAL_MCP_DOMAIN_TRUST_KEY_ID: "fixture-domain-key",
+        CASIMIR_PERSONAL_MCP_DOMAIN_PUBLIC_KEY_SPKI_B64: publicKey.export({ format: "der", type: "spki" }).toString("base64"),
+        CASIMIR_DISCORD_AGENT_TASK_CLIENT_ENABLED: "1", CASIMIR_DISCORD_AGENT_TASKS_ENABLED: "1", CASIMIR_SOLAR_LIVE_ENABLED: "1",
+        HELIX_AGENT_OAUTH_ISSUER: "https://fixture.auth0.test/", HELIX_AGENT_OAUTH_AUDIENCE: "https://casimirbot.com/mcp" },
+      privateBuild: mode === "private", signedP1SetupContract: mode === "signed", packagedBuild: true,
+      setupContractExecutableSha256: "b".repeat(64), setupContractPackageSha256: "c".repeat(64), programOAuthKey: TEST_PROVIDER_CREDENTIAL_KEY,
+      userDataPath: "C:\\Users\\person\\CasimirBot", serviceOrigin: "http://127.0.0.1:43121",
+      providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER, mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+      friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID,
+    });
+    expect(environment.CASIMIR_DISCORD_AGENT_TASK_CLIENT_ENABLED).toBe("1");
+    expect(environment.CASIMIR_PROGRAM_OAUTH_GRANT_PATH).toBeDefined();
+    expect(environment.CASIMIR_DISCORD_AGENT_TASKS_ENABLED).toBeUndefined(); expect(environment.CASIMIR_SOLAR_LIVE_ENABLED).toBeUndefined();
+  });
+  it.each(["no_opt_in", "not_exact", "no_storage", "wrong_audience", "no_issuer"])("keeps the task-read client disabled for %s", mode => {
+    const environment = buildDesktopServiceEnvironment({
+      processEnv: { CASIMIR_PRIVATE_SETUP_CONTRACT: mode === "no_storage" ? "0" : "1",
+        CASIMIR_DISCORD_AGENT_TASK_CLIENT_ENABLED: mode === "no_opt_in" ? undefined : mode === "not_exact" ? "true" : "1",
+        HELIX_AGENT_OAUTH_ISSUER: mode === "no_issuer" ? undefined : "https://fixture.auth0.test/",
+        HELIX_AGENT_OAUTH_AUDIENCE: mode === "wrong_audience" ? "https://other.test/mcp" : "https://casimirbot.com/mcp" },
+      privateBuild: true, packagedBuild: true, setupContractExecutableSha256: "b".repeat(64), setupContractPackageSha256: "c".repeat(64),
+      programOAuthKey: TEST_PROVIDER_CREDENTIAL_KEY, userDataPath: "C:\\Users\\person\\CasimirBot", serviceOrigin: "http://127.0.0.1:43121",
+      providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER, mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+      friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID,
+    });
+    expect(environment.CASIMIR_DISCORD_AGENT_TASK_CLIENT_ENABLED).toBeUndefined();
+  });
+  it("fails an opted-in private launch without the native protected OAuth key", () => {
+    expect(() => buildDesktopServiceEnvironment({
+      processEnv: { CASIMIR_PRIVATE_SETUP_CONTRACT: "1" }, privateBuild: true,
+      packagedBuild: true, setupContractExecutableSha256: "b".repeat(64),
+      setupContractPackageSha256: "c".repeat(64),
+      userDataPath: "C:\\Users\\person\\CasimirBot",
+      serviceOrigin: "http://127.0.0.1:43121",
+      providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+      mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+      friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID,
+    })).toThrow("Setup contract requires a protected program OAuth key");
+  });
+  it.each([
+    [false, false, undefined, undefined],
+    [false, true, "1", undefined],
+    [true, false, "1", undefined],
+    [true, true, undefined, undefined],
+    [true, true, "true", undefined],
+    [true, true, " 1 ", undefined],
+    [true, true, "1", "1"],
+  ])("forwards setup-contract opt-in only for an exact packaged private launch (%s/%s/%s)",
+    (privateBuild, packagedBuild, optIn, expected) => {
+      const environment = buildDesktopServiceEnvironment({
+        processEnv: { CASIMIR_PRIVATE_SETUP_CONTRACT: optIn },
+        privateBuild, packagedBuild,
+        setupContractExecutableSha256: "b".repeat(64),
+        setupContractPackageSha256: "c".repeat(64),
+        programOAuthKey: TEST_PROVIDER_CREDENTIAL_KEY,
+        userDataPath: "C:\\Users\\person\\CasimirBot",
+        serviceOrigin: "http://127.0.0.1:43121",
+        providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+        mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+        friendsPartiesCoordinationBroker: null,
+        deviceId: TEST_DEVICE_ID,
+      });
+      expect(environment.CASIMIR_PRIVATE_SETUP_CONTRACT).toBe(expected);
+      expect(environment.CASIMIR_SETUP_CONTRACT_ENABLED).toBe(expected);
+      expect(environment.CASIMIR_SETUP_CONTRACT_EXECUTABLE_SHA256)
+        .toBe(expected ? "b".repeat(64) : undefined);
+      expect(environment.CASIMIR_SETUP_CONTRACT_PACKAGE_SHA256)
+        .toBe(expected ? "c".repeat(64) : undefined);
+      expect(environment.CASIMIR_PROGRAM_OAUTH_ENCRYPTION_KEY)
+        .toBe(expected ? TEST_PROVIDER_CREDENTIAL_KEY : undefined);
+      expect(environment.CASIMIR_PROGRAM_OAUTH_GRANT_PATH)
+        .toBe(expected ? path.join("C:\\Users\\person\\CasimirBot", "security", "program-oauth-grant.bin") : undefined);
+    });
+  it("fails an opted-in private launch without a native executable digest", () => {
+    expect(() => buildDesktopServiceEnvironment({
+      processEnv: { CASIMIR_PRIVATE_SETUP_CONTRACT: "1" }, privateBuild: true,
+      packagedBuild: true,
+      userDataPath: "C:\\Users\\person\\CasimirBot",
+      serviceOrigin: "http://127.0.0.1:43121",
+      providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+      mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+      friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID,
+    })).toThrow("Setup contract requires native executable and package SHA-256");
+  });
+  it("fails an opted-in private launch with only the EXE digest", () => {
+    expect(() => buildDesktopServiceEnvironment({
+      processEnv: { CASIMIR_PRIVATE_SETUP_CONTRACT: "1" }, privateBuild: true,
+      packagedBuild: true, setupContractExecutableSha256: "b".repeat(64),
+      userDataPath: "C:\\Users\\person\\CasimirBot",
+      serviceOrigin: "http://127.0.0.1:43121",
+      providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+      mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+      friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID,
+    })).toThrow("Setup contract requires native executable and package SHA-256");
+  });
   it.each([
     [undefined, undefined, undefined], ["1", undefined, undefined], [undefined, "1", undefined],
     ["1", "true", undefined], ["1", " 1 ", undefined], ["1", "1", "1"],
@@ -45,6 +163,7 @@ describe("desktop service environment", () => {
           Buffer.alloc(32, 9).toString("base64url"),
         NODE_OPTIONS: "--require=must-not-cross-the-boundary",
         HELIX_LOCAL_DB_PATH: "C:\\untrusted\\override.json",
+        CASIMIR_SETUP_CONTRACT_JOURNAL_PATH: "C:\\untrusted\\contract.json",
         VOICE_LANE_CRASH_BREADCRUMB_DIR: "C:\\untrusted\\diagnostics",
         TRAINING_TRACE_AUDIT_PATH: "C:\\untrusted\\training-trace.jsonl",
       },
@@ -64,6 +183,10 @@ describe("desktop service environment", () => {
     expect(environment.HELIX_LOCAL_DB_PATH).not.toBe(
       "C:\\untrusted\\override.json",
     );
+    expect(environment.CASIMIR_SETUP_CONTRACT_JOURNAL_PATH).toBe(path.join(
+      "C:\\Users\\person\\AppData\\Roaming\\CasimirBot",
+      "state", "setup-contract-requests.json",
+    ));
     expect(environment.VOICE_LANE_CRASH_BREADCRUMB_DIR).toBe(path.join(
       "C:\\Users\\person\\AppData\\Roaming\\CasimirBot",
       "logs",
@@ -155,6 +278,12 @@ describe("desktop service environment", () => {
     expect(environment.HELIX_DESKTOP_MINECRAFT_PROFILE_STORE).toBe(
       path.join(userDataPath, "state", "local-minecraft-run-profiles.json"),
     );
+    expect(environment.HELIX_DESKTOP_MINECRAFT_INTEGRATED_WORLD_STORE).toBe(
+      path.join(userDataPath, "state", "local-minecraft-integrated-world-profiles.json"),
+    );
+    expect(environment.CASIMIR_SETUP_CONTRACT_JOURNAL_PATH).toBe(
+      path.join(userDataPath, "state", "setup-contract-requests.json"),
+    );
   });
 
   it("admits public OAuth verifier metadata without inheriting OAuth or admin secrets", () => {
@@ -170,6 +299,7 @@ describe("desktop service environment", () => {
         HELIX_AGENT_OAUTH_TENANT_CLAIM:
           "https://casimirbot.com/tenant_id",
         HELIX_AGENT_OAUTH_NATIVE_CLIENT_ID: "nativeClientId_123456",
+        HELIX_AUTH0_P1_CLIENT_ID: "p1ClientId_123456",
         HELIX_AGENT_OAUTH_LINK_SCOPE: "openid profile",
         HELIX_SHARED_LIVE_ROOM_AUTHORITY_ORIGIN: "https://casimirbot.com",
         HELIX_SHARED_LIVE_ROOM_ACCESS_TOKEN: "must-not-flow",
@@ -191,6 +321,7 @@ describe("desktop service environment", () => {
       HELIX_AGENT_OAUTH_TENANT_CLAIM:
         "https://casimirbot.com/tenant_id",
       HELIX_AGENT_OAUTH_NATIVE_CLIENT_ID: "nativeClientId_123456",
+      HELIX_AUTH0_P1_CLIENT_ID: "p1ClientId_123456",
       HELIX_AGENT_OAUTH_LINK_SCOPE: "openid profile",
       HELIX_SHARED_LIVE_ROOM_AUTHORITY_ORIGIN: "https://casimirbot.com",
       CASIMIR_PUBLIC_BASE_URL: "http://127.0.0.1:43121",
@@ -199,6 +330,26 @@ describe("desktop service environment", () => {
     expect(environment).not.toHaveProperty("OPENAI_ADMIN_KEY");
     expect(environment).not.toHaveProperty("AUTH0_CLIENT_SECRET");
     expect(environment).not.toHaveProperty("HELIX_SHARED_LIVE_ROOM_ACCESS_TOKEN");
+  });
+
+  it.each([
+    ["nativeClientId_123456", undefined],
+    ["short", undefined],
+    ["invalid client id", undefined],
+    [" p1ClientId_123456 ", "p1ClientId_123456"],
+  ])("forwards only a distinct valid P1 public client ID (%s)", (configured, expected) => {
+    const environment = buildDesktopServiceEnvironment({
+      processEnv: {
+        HELIX_AGENT_OAUTH_NATIVE_CLIENT_ID: "nativeClientId_123456",
+        HELIX_AUTH0_P1_CLIENT_ID: configured,
+      },
+      userDataPath: "C:\\Users\\test\\AppData\\Roaming\\CasimirBot",
+      serviceOrigin: "http://127.0.0.1:43121",
+      providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+      mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+      deviceId: TEST_DEVICE_ID,
+    });
+    expect(environment.HELIX_AUTH0_P1_CLIENT_ID).toBe(expected);
   });
 
   it("uses one exact OAuth-audience room authority for service and navigation", () => {
@@ -220,6 +371,32 @@ describe("desktop service environment", () => {
       deviceId: TEST_DEVICE_ID,
     });
     expect(environment.HELIX_SHARED_LIVE_ROOM_AUTHORITY_ORIGIN).toBeUndefined();
+  });
+
+  it.each([true, false])("keeps room pilot settings within a private package (%s)", privateBuild => {
+    const environment = buildDesktopServiceEnvironment({
+      processEnv: {
+        HELIX_PRIVATE_ROOMS_PROFILE_IDS: "auth0:auth0|guide-test",
+        HELIX_PRIVATE_ROOM_SOURCE_PROFILE_IDS: "auth0:auth0|guide-test",
+        HELIX_VERIFIED_USER_ROOMS_EXPERIMENT: "1",
+        HELIX_AGENT_OAUTH_AUDIENCE: "https://casimirbot.com/mcp",
+        HELIX_SHARED_LIVE_ROOM_AUTHORITY_ORIGIN: "https://casimirbot.com",
+      },
+      privateBuild,
+      userDataPath: "C:\\Users\\test\\AppData\\Roaming\\CasimirBot",
+      serviceOrigin: "http://127.0.0.1:43121",
+      providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+      mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+      deviceId: TEST_DEVICE_ID,
+    });
+    expect(environment.HELIX_PRIVATE_ROOMS_PROFILE_IDS)
+      .toBe(privateBuild ? "auth0:auth0|guide-test" : undefined);
+    expect(environment.HELIX_PRIVATE_ROOM_SOURCE_PROFILE_IDS)
+      .toBe(privateBuild ? "auth0:auth0|guide-test" : undefined);
+    expect(environment.HELIX_VERIFIED_USER_ROOMS_EXPERIMENT)
+      .toBe(privateBuild ? "1" : undefined);
+    expect(environment.HELIX_SHARED_LIVE_ROOM_AUTHORITY_ORIGIN)
+      .toBe("https://casimirbot.com");
   });
 
   it("pins OAuth discovery to the exact private desktop origin", () => {
