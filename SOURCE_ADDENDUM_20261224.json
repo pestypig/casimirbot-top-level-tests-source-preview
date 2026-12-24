@@ -1,0 +1,10 @@
+{
+  "canonical_commit": "5ed5386c7df2afde78fed6774aa6d07bdb6b5094",
+  "scope": "Stellar panel sample tests",
+  "files": [
+    {
+      "path": "tests/stellar-runtime-contract.spec.ts",
+      "sha256": "e6626a1228a1f0f49bcc3dd86da678526b8067e2de031771c74c27aecf28917f"
+    }
+  ]
+}

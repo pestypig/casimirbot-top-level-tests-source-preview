@@ -42,6 +42,21 @@ describe("stellar restoration runtime provenance contract", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it("honors the checkbox and never substitutes the configured catalogue for a panel sample",async()=>{
+    const {nearbyStars,resolveCategory}=await import("../server/modules/stellar/local-rest");
+    expect(resolveCategory("ms-g")).toBe("G");
+    expect(resolveCategory("ms-m")).toBe("M");
+    const query={epoch:"2026-01-01T00:00:00Z",category:"G",radius_pc:50};
+    const app=buildApp();
+    const read=async(with_oort:boolean)=>request(app).get("/api/stellar/local-rest").query({...query,with_oort}).expect(200);
+    const off=await read(false),on=await read(true);
+    expect(off.body.meta.oort).toBeUndefined();
+    expect(on.body.meta.oort).toBeDefined();
+    expect(off.body.stars[0].id).toBe("demo-star");
+    const sample=nearbyStars({operation:"nearby_stars",epochMs:Date.parse(query.epoch),category:"G",radiusPc:50,withOort:false});
+    expect(sample.stars.map(row=>row.id)).toEqual(["alpha-cen-a"]);
+  });
+
   it("adds default provenance fields to stellar restoration and evolution responses", async () => {
     const app = buildApp();
 

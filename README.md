@@ -1,3 +1,7 @@
+## Stellar panel sample tests · December 24, 2026
+
+The [selected files](SOURCE_ADDENDUM_20261224.json) match canonical commit `5ed5386c7df2afde78fed6774aa6d07bdb6b5094`. All other files retain their earlier revisions. This partial source preview omits parts of the application, runtime dependencies and media. It does not establish release approval, hardware safety or live service access.
+
 ## Alpha85 release-check correction
 
 The [selected correction](SOURCE_ADDENDUM_ALPHA85_RELEASE_CHECK.json) pins the updated packaged-launch check to canonical commit `a104f8d70299369d331dc20d4af2110ba26590bb`. It accounts for the existing local-music broker while retaining exact listener-count enforcement. Other selected files remain at the frozen inventory below; public installer and live-game acceptance are separate.
