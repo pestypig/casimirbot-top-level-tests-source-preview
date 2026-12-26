@@ -1,3 +1,9 @@
+## Desktop environment test cases · December 26, 2026
+
+The selected test exercises how the desktop environment handles account mode, optional previews and ordinary-user room opt-in. The sample user directories, service endpoints and broker identifiers are test fixtures. Other desktop services, Node.js and the test runner must be supplied separately.
+
+The [selected files](SOURCE_ADDENDUM_ALPHA111_SELECTION.json) match canonical commit `82707279a27d0799457b2fe00437257eb2a2e40d`. Other files keep their earlier revisions. This is a partial source preview. It cannot build the full product or establish which installer or service is live.
+
 ## Stellar panel sample tests · December 24, 2026
 
 The [selected files](SOURCE_ADDENDUM_20261224.json) match canonical commit `5ed5386c7df2afde78fed6774aa6d07bdb6b5094`. All other files retain their earlier revisions. This partial source preview omits parts of the application, runtime dependencies and media. It does not establish release approval, hardware safety or live service access.

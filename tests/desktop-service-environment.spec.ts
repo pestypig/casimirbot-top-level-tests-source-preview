@@ -1,10 +1,13 @@
 import path from "node:path";
 import { generateKeyPairSync } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { describe, expect, it, vi } from "vitest";
 import {
   DESKTOP_LOCAL_DATABASE_RELATIVE_PATH,
   buildDesktopServiceEnvironment,
   resolveDesktopRoomAuthority,
+  resolveDesktopServiceHeapLimitMb,
   resolveDesktopUserDataOverride,
 } from "../apps/desktop/src/service-environment";
 
@@ -20,6 +23,140 @@ const TEST_MCP_TRANSITION_BROKER = Object.freeze({
 const TEST_DEVICE_ID = `desktop_device_${Buffer.alloc(16, 3).toString("base64url")}`;
 
 describe("desktop service environment", () => {
+  it("opens the private bounty only for a configured pair and keeps robot control disabled", () => {
+    const profile = mkdtempSync(path.join(tmpdir(), "casimir-bounty-pair-"));
+    const build = (privateBuild: boolean, processEnv: NodeJS.ProcessEnv = {}) =>
+      buildDesktopServiceEnvironment({ privateBuild, processEnv, packagedBuild: true, userDataPath: profile,
+        serviceOrigin: "http://127.0.0.1:43121", providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+        mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER, friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID });
+    try {
+      mkdirSync(path.join(profile, "state"));
+      const settings = path.join(profile, "state", "spike-bounty-pilot.json");
+      expect(build(true).CASIMIR_SPIKE_BOUNTY_PILOT).toBeUndefined();
+      writeFileSync(settings, JSON.stringify({ requesterProfileId: "guide", workerProfileId: "worker" }));
+      expect(build(true)).toMatchObject({ CASIMIR_SPIKE_BOUNTY_PILOT: "1",
+        CASIMIR_REMOTE_WORK_PILOT_SHOP_PROFILE: "guide", CASIMIR_REMOTE_WORK_PILOT_OPERATOR_PROFILE: "worker" });
+      expect(build(true).CASIMIR_REMOTE_WORK_PILOT).toBeUndefined();
+      expect(build(false).CASIMIR_SPIKE_BOUNTY_PILOT).toBeUndefined();
+      expect(build(true, { CASIMIR_SPIKE_BOUNTY_PILOT: "0" }).CASIMIR_SPIKE_BOUNTY_PILOT).toBeUndefined();
+      writeFileSync(settings, JSON.stringify({ requesterProfileId: "guide", workerProfileId: "guide" }));
+      expect(build(true).CASIMIR_SPIKE_BOUNTY_PILOT).toBeUndefined();
+    } finally {
+      rmSync(profile, { recursive: true, force: true });
+    }
+  });
+
+  it("opens the simulator for its enrolled private installation without adding camera or bounty access", () => {
+    const profile = mkdtempSync(path.join(tmpdir(), "casimir-simulator-pair-"));
+    const onWorkPilotPairConflict = vi.fn();
+    const build = (processEnv: NodeJS.ProcessEnv = {}, privateBuild = true) =>
+      buildDesktopServiceEnvironment({ privateBuild, processEnv, onWorkPilotPairConflict, packagedBuild: true, userDataPath: profile,
+        serviceOrigin: "http://127.0.0.1:43121", providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+        mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER, friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID });
+    try {
+      const state = path.join(profile, "state");
+      mkdirSync(state);
+      const simulatorFile = path.join(state, "remote-work-simulator.json");
+      const savePair = (shopProfileId: string, operatorProfileId: string) =>
+        writeFileSync(simulatorFile, JSON.stringify({ shopProfileId, operatorProfileId }));
+      savePair("shop", "operator");
+      const simulatorOnly = build({ CASIMIR_REMOTE_WORK_CAMERA: "1", CASIMIR_REMOTE_WORK_NATIVE: "1" });
+      expect(simulatorOnly).toMatchObject({
+        CASIMIR_REMOTE_WORK_PILOT: "1", CASIMIR_REMOTE_WORK_PILOT_SHOP_PROFILE: "shop",
+        CASIMIR_REMOTE_WORK_PILOT_OPERATOR_PROFILE: "operator",
+      });
+      expect(simulatorOnly.CASIMIR_SPIKE_BOUNTY_PILOT).toBeUndefined();
+      expect(simulatorOnly.CASIMIR_REMOTE_WORK_CAMERA).toBeUndefined();
+      expect(simulatorOnly.CASIMIR_REMOTE_WORK_NATIVE).toBeUndefined();
+      expect(build({}, false).CASIMIR_REMOTE_WORK_PILOT).toBeUndefined();
+      expect(build({ CASIMIR_REMOTE_WORK_PILOT: "0" }).CASIMIR_REMOTE_WORK_PILOT).toBeUndefined();
+      expect(build({ CASIMIR_REMOTE_WORK_PILOT: "1" }).CASIMIR_REMOTE_WORK_PILOT).toBeUndefined();
+      const override = {
+        CASIMIR_REMOTE_WORK_PILOT: "1", CASIMIR_REMOTE_WORK_PILOT_SHOP_PROFILE: "second-shop",
+        CASIMIR_REMOTE_WORK_PILOT_OPERATOR_PROFILE: "second-operator",
+      };
+      expect(build(override)).toMatchObject(override);
+      expect(build(override, false).CASIMIR_REMOTE_WORK_PILOT).toBeUndefined();
+
+      writeFileSync(path.join(state, "spike-bounty-pilot.json"),
+        JSON.stringify({ requesterProfileId: "shop", workerProfileId: "operator" }));
+      expect(build()).toMatchObject({ CASIMIR_SPIKE_BOUNTY_PILOT: "1", CASIMIR_REMOTE_WORK_PILOT: "1" });
+      for (const [shop, operator] of [["another-shop", "another-operator"], ["operator", "shop"], ["shop", "shop"]]) {
+        savePair(shop, operator);
+        const conflict = build();
+        expect(conflict.CASIMIR_REMOTE_WORK_PILOT).toBeUndefined();
+        expect(conflict).toMatchObject({
+          CASIMIR_SPIKE_BOUNTY_PILOT: "1", CASIMIR_REMOTE_WORK_PILOT_SHOP_PROFILE: "shop",
+          CASIMIR_REMOTE_WORK_PILOT_OPERATOR_PROFILE: "operator",
+        });
+      }
+      writeFileSync(simulatorFile, "{");
+      expect(build().CASIMIR_REMOTE_WORK_PILOT).toBeUndefined();
+      expect(onWorkPilotPairConflict.mock.calls).toEqual([[], []]);
+    } finally {
+      rmSync(profile, { recursive: true, force: true });
+    }
+  });
+  it("gives large retained snapshots more restore heap without changing the normal profile", () => {
+    const profile = mkdtempSync(path.join(tmpdir(), "casimir-service-heap-"));
+    try {
+      expect(resolveDesktopServiceHeapLimitMb(profile)).toBe(1_024);
+      const snapshot = path.join(profile, DESKTOP_LOCAL_DATABASE_RELATIVE_PATH);
+      mkdirSync(path.dirname(snapshot), { recursive: true });
+      writeFileSync(snapshot, "");
+      expect(resolveDesktopServiceHeapLimitMb(profile)).toBe(1_024);
+      truncateSync(snapshot, 256 * 1024 * 1024);
+      expect(resolveDesktopServiceHeapLimitMb(profile)).toBe(1_536);
+    } finally {
+      rmSync(profile, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    [true, "1", "1"], [true, undefined, undefined], [false, "1", undefined],
+  ])("forwards the Discover preview switch only for an explicitly opted-in private build", (privateBuild, flag, expected) => {
+    const environment = buildDesktopServiceEnvironment({
+      processEnv: { HELIX_FRIENDS_DISCOVER_LOCAL_PREVIEW: flag },
+      privateBuild, packagedBuild: true, userDataPath: "C:/Users/person/CasimirBot",
+      serviceOrigin: "http://127.0.0.1:43121", providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+      mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER, friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID,
+    });
+    expect(environment.HELIX_FRIENDS_DISCOVER_LOCAL_PREVIEW).toBe(expected);
+  });
+  it("derives Solar Inbox from the private isolated profile without a launch flag", () => {
+    for (const [privateBuild, isolatedTestProfile, discover, expected] of [
+      [true, true, "1", "1"],
+      [true, false, "1", undefined],
+      [true, true, undefined, "1"],
+      [false, true, "1", undefined],
+    ] as const) {
+      const env = buildDesktopServiceEnvironment({
+        processEnv: { HELIX_FRIENDS_DISCOVER_LOCAL_PREVIEW: discover, HELIX_FRIENDS_SOLAR_INBOX_ISOLATED_PROFILE: "1" },
+        privateBuild, isolatedTestProfile, packagedBuild: true, userDataPath: "C:/Users/person/CasimirBot",
+        serviceOrigin: "http://127.0.0.1:43121", providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+        mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER, friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID,
+      });
+      expect(env.HELIX_FRIENDS_SOLAR_INBOX_ISOLATED_PROFILE).toBe(expected);
+    }
+  });
+  it("admits the Organic Interfaces Minecraft test only for an explicit isolated private package launch", () => {
+    for (const flags of [
+      { privateBuild: true, packagedBuild: true, isolatedTestProfile: true, organicMinecraftTest: true },
+      { privateBuild: false, packagedBuild: true, isolatedTestProfile: true, organicMinecraftTest: true },
+      { privateBuild: true, packagedBuild: false, isolatedTestProfile: true, organicMinecraftTest: true },
+      { privateBuild: true, packagedBuild: true, isolatedTestProfile: false, organicMinecraftTest: true },
+      { privateBuild: true, packagedBuild: true, isolatedTestProfile: true, organicMinecraftTest: false },
+    ]) {
+      const userDataPath = path.resolve("test-profile");
+      const environment = buildDesktopServiceEnvironment({
+        ...flags, processEnv: { CASIMIR_ORGANIC_MINECRAFT_TEST_DIR: "ignored" }, userDataPath,
+        serviceOrigin: "http://127.0.0.1:43121", providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+        mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER, friendsPartiesCoordinationBroker: null, deviceId: TEST_DEVICE_ID,
+      });
+      expect(environment.CASIMIR_ORGANIC_MINECRAFT_TEST_DIR).toBe(Object.values(flags).every(Boolean)
+        ? path.join(userDataPath, "organic-minecraft-test") : undefined);
+    }
+  });
   it("exposes companion disclosure only in an installed private host", () => {
     for (const [privateBuild, packagedBuild] of [
       [true, true], [true, false], [false, true],
@@ -371,6 +508,32 @@ describe("desktop service environment", () => {
       deviceId: TEST_DEVICE_ID,
     });
     expect(environment.HELIX_SHARED_LIVE_ROOM_AUTHORITY_ORIGIN).toBeUndefined();
+  });
+
+  it("offers verified room opt-in only on packaged production releases without inheriting pilot grants", () => {
+    const build = (releaseBuild = true, packagedBuild = true, origin = "https://casimirbot.com") =>
+      buildDesktopServiceEnvironment({
+        releaseBuild, packagedBuild, privateBuild: false,
+        processEnv: {
+          HELIX_AGENT_OAUTH_AUDIENCE: origin + "/mcp",
+          HELIX_SHARED_LIVE_ROOM_AUTHORITY_ORIGIN: origin,
+          HELIX_PRIVATE_ROOMS_PROFILE_IDS: "private",
+          HELIX_PRIVATE_ROOM_SOURCE_PROFILE_IDS: "private",
+          HELIX_PUBLIC_ROOMS_EXPERIMENT: "1",
+        },
+        userDataPath: "C:/Users/test/AppData/Roaming/CasimirBot",
+        serviceOrigin: "http://127.0.0.1:43121",
+        providerCredentialBroker: TEST_PROVIDER_CREDENTIAL_BROKER,
+        mcpTransitionBroker: TEST_MCP_TRANSITION_BROKER,
+        deviceId: TEST_DEVICE_ID,
+      });
+    const signed = build();
+    expect(signed.HELIX_VERIFIED_USER_ROOMS_EXPERIMENT).toBe("1");
+    expect(signed.HELIX_PUBLIC_ROOMS_EXPERIMENT).toBeUndefined();
+    expect(signed.HELIX_PRIVATE_ROOMS_PROFILE_IDS).toBeUndefined();
+    expect(signed.HELIX_PRIVATE_ROOM_SOURCE_PROFILE_IDS).toBeUndefined();
+    for (const other of [build(false), build(true, false), build(true, true, "https://other.example")])
+      expect(other.HELIX_VERIFIED_USER_ROOMS_EXPERIMENT).toBeUndefined();
   });
 
   it.each([true, false])("keeps room pilot settings within a private package (%s)", privateBuild => {

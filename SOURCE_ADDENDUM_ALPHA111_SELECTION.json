@@ -1,0 +1,10 @@
+{
+  "canonical_commit": "82707279a27d0799457b2fe00437257eb2a2e40d",
+  "scope": "Desktop environment test cases",
+  "files": [
+    {
+      "path": "tests/desktop-service-environment.spec.ts",
+      "sha256": "cf1ed9ef556f2763f4ef3fc3f9f730d5cb5bb85bd8bf7c61aaf8ba5c2bc42cba"
+    }
+  ]
+}
